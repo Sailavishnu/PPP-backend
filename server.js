@@ -17,7 +17,8 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/auth',    require('./src/routes/auth'));
+app.use('/api/results', require('./src/routes/results'));
 
 // Health check
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
