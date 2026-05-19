@@ -31,6 +31,23 @@ exports.markRead = async (req, res) => {
   }
 };
 
+// ─── POST /api/notifications/read-by-target ────────────────────────────────
+// Body: { targetUrl: '/app/messages?chat=...' } — marks all matching unread as read.
+exports.markByTarget = async (req, res) => {
+  try {
+    const { targetUrl } = req.body;
+    if (!targetUrl) return res.status(400).json({ message: 'targetUrl required.' });
+    const r = await Notification.updateMany(
+      { userId: req.user._id, read: false, targetUrl },
+      { $set: { read: true } },
+    );
+    return res.json({ ok: true, modified: r.modifiedCount });
+  } catch (err) {
+    console.error('notifications.markByTarget error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
 // ─── POST /api/notifications/read-all ──────────────────────────────────────
 exports.markAllRead = async (req, res) => {
   try {

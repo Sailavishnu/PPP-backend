@@ -16,6 +16,10 @@ const conversationSchema = new mongoose.Schema({
   }],
 
   lastMessageAt: { type: Date, default: Date.now },
+
+  // Users who hid this convo from their sidebar. A new message from anyone
+  // un-hides it for all of them automatically.
+  hiddenFor: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
 }, {
   timestamps: true,
   collection: 'conversations',
