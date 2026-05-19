@@ -12,13 +12,46 @@ const UNSEND_WINDOW_MS = 60 * 60 * 1000;  // 1 hour
 // Public projection for participants attached to a conversation/message.
 const PARTICIPANT_FIELDS = 'name college branch isSenior isVerified company jobRole gradYear bio xp';
 
-async function unreadCountFor(conversationId, userId) {
-  return Message.countDocuments({
-    conversationId,
-    authorId:   { $ne: userId },
-    readBy:     { $ne: userId },
-    deletedFor: { $ne: userId },
-  });
+// Single aggregation: fetch all conversations visible to me + their unread counts
+// in one round trip, instead of N+1 count queries.
+async function getConversationsWithUnread(userId) {
+  return Conversation.aggregate([
+    { $match: { participants: userId, hiddenFor: { $ne: userId } } },
+    { $sort:  { lastMessageAt: -1 } },
+    { $limit: 100 },
+    { $lookup: {
+        from: 'messages',
+        let:  { cid: '$_id' },
+        pipeline: [
+          { $match: {
+              $expr: { $eq: ['$conversationId', '$$cid'] },
+              authorId:   { $ne: userId },
+              readBy:     { $ne: userId },
+              deletedFor: { $ne: userId },
+            },
+          },
+          { $count: 'n' },
+        ],
+        as: 'unreadDoc',
+      },
+    },
+    { $addFields: { unread: { $ifNull: [{ $arrayElemAt: ['$unreadDoc.n', 0] }, 0] } } },
+    { $project: { unreadDoc: 0 } },
+    { $lookup: {
+        from: 'users',
+        localField: 'participants',
+        foreignField: '_id',
+        as: 'participants',
+        pipeline: [
+          { $project: {
+              name: 1, college: 1, branch: 1, isSenior: 1, isVerified: 1,
+              company: 1, jobRole: 1, gradYear: 1, bio: 1, xp: 1,
+            },
+          },
+        ],
+      },
+    },
+  ]);
 }
 
 // Strip messages the user shouldn't see, and replace body for unsent ones.
@@ -36,18 +69,8 @@ function visibleMessages(messages, userId) {
 // ─── GET /api/chat/conversations ─────────────────────────────────────────────
 exports.getConversations = async (req, res) => {
   try {
-    const convos = await Conversation
-      .find({ participants: req.user._id, hiddenFor: { $ne: req.user._id } })
-      .populate('participants', PARTICIPANT_FIELDS)
-      .sort({ lastMessageAt: -1 })
-      .lean();
-
-    const decorated = await Promise.all(convos.map(async c => ({
-      ...c,
-      unread: await unreadCountFor(c._id, req.user._id),
-    })));
-
-    return res.json({ conversations: decorated });
+    const conversations = await getConversationsWithUnread(req.user._id);
+    return res.json({ conversations });
   } catch (err) {
     console.error('getConversations error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -99,6 +122,31 @@ exports.startDM = async (req, res) => {
     return res.json({ conversation: { ...populated, unread: 0 } });
   } catch (err) {
     console.error('startDM error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/chat/clear-all ───────────────────────────────────────────────
+// "Delete all chats" — hides every conversation from my sidebar (other side
+// keeps full history). Same semantics as the per-conversation hide.
+exports.clearAll = async (req, res) => {
+  try {
+    const convos = await Conversation.find({ participants: req.user._id }).select('_id');
+    const ids = convos.map(c => c._id);
+    if (!ids.length) return res.json({ ok: true, cleared: 0 });
+
+    await Conversation.updateMany(
+      { _id: { $in: ids } },
+      { $addToSet: { hiddenFor: req.user._id } },
+    );
+    await Message.updateMany(
+      { conversationId: { $in: ids } },
+      { $addToSet: { deletedFor: req.user._id } },
+    );
+
+    return res.json({ ok: true, cleared: ids.length });
+  } catch (err) {
+    console.error('clearAll error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };

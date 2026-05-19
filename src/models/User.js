@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const userSchema = new mongoose.Schema({
   name:            { type: String, required: true, trim: true },
   email:           { type: String, required: true, unique: true, lowercase: true, trim: true },
+  phone:           { type: String, trim: true, sparse: true },   // 10-digit, optional, used for notifications
   password:        { type: String, minlength: 8, select: false },  // optional for Google users
   googleId:        { type: String, select: false },
   isGoogleUser:    { type: Boolean, default: false },
@@ -72,6 +73,7 @@ userSchema.methods.toPublic = function () {
     id:                 this._id,
     name:               this.name,
     email:              this.email,
+    phone:              this.phone,
     college:            this.college,
     branch:             this.branch,
     currentYear:        this.currentYear,

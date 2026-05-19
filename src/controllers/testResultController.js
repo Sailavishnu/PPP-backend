@@ -1,4 +1,5 @@
 const TestResult = require('../models/TestResult');
+const { XP, award } = require('../services/xp');
 
 // ─── POST /api/results/:module ────────────────────────────────────────────────
 // Save a completed test. :module must be aptitude | subject | interview
@@ -30,7 +31,12 @@ exports.saveResult = async (req, res) => {
       totalTimeSec,
     });
 
-    return res.status(201).json({ result });
+    // XP: base award for finishing + bonus for 90%+
+    const base = XP[`${module}_quiz`] || 0;
+    const bonus = score >= 90 ? XP.high_score : 0;
+    if (base + bonus) award(req.user._id, base + bonus);
+
+    return res.status(201).json({ result, xpEarned: base + bonus });
   } catch (err) {
     console.error('saveResult error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });

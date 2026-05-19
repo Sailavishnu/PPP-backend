@@ -12,7 +12,7 @@ const generateToken = (id) =>
 // ─── POST /api/auth/signup ────────────────────────────────────────────────────
 exports.signup = async (req, res) => {
   try {
-    const { name, email, password, college, branch, currentYear, targetGradYear } = req.body;
+    const { name, email, phone, password, college, branch, currentYear, targetGradYear } = req.body;
 
     if (!name || !email || !password)
       return res.status(400).json({ message: 'Name, email and password are required.' });
@@ -20,11 +20,14 @@ exports.signup = async (req, res) => {
     if (await User.findOne({ email }))
       return res.status(400).json({ message: 'Email already registered. Try logging in.' });
 
+    // Normalize phone to bare 10 digits.
+    const cleanPhone = phone ? phone.replace(/\D/g, '').slice(-10) : undefined;
+
     // Skip email verification for local dev — mark verified immediately
     const user = await User.create({
-      name, email, password,
+      name, email, phone: cleanPhone, password,
       college, branch, currentYear, targetGradYear,
-      isEmailVerified: true,   // flip to false when you add real email later
+      isEmailVerified: true,
     });
 
     const token = generateToken(user._id);
@@ -192,6 +195,25 @@ exports.googleAuth = async (req, res) => {
   }
 };
 
+// ─── PUT /api/auth/profile (protected) — self-edit after onboarding ─────────
+exports.updateProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    const FIELDS = ['name', 'college', 'branch', 'bio', 'company', 'jobRole', 'gradYear'];
+    for (const f of FIELDS) {
+      if (req.body[f] !== undefined) user[f] = req.body[f];
+    }
+    if (req.body.phone !== undefined) {
+      user.phone = req.body.phone ? req.body.phone.replace(/\D/g, '').slice(-10) : undefined;
+    }
+    await user.save();
+    return res.json({ user: user.toPublic() });
+  } catch (err) {
+    console.error('updateProfile error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
 // ─── PUT /api/auth/onboarding (protected) ────────────────────────────────────
 exports.saveOnboarding = async (req, res) => {
   try {
@@ -224,6 +246,8 @@ exports.saveOnboarding = async (req, res) => {
     if (req.body.jobRole)  user.jobRole  = req.body.jobRole;
     if (req.body.gradYear) user.gradYear = req.body.gradYear;
     if (req.body.bio)      user.bio      = req.body.bio;
+
+    if (req.body.phone)    user.phone    = req.body.phone.replace(/\D/g, '').slice(-10);
 
     user.onboardingComplete = true;
     await user.save();

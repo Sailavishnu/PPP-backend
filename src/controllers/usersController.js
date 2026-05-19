@@ -63,6 +63,20 @@ exports.block = async (req, res) => {
   }
 };
 
+// ─── POST /api/users/unblock-many ───────────────────────────────────────────
+// Body: { ids: [userId, ...] } — bulk unblock from the Settings panel.
+exports.unblockMany = async (req, res) => {
+  try {
+    const ids = (req.body.ids || []).filter(isValidId);
+    if (!ids.length) return res.json({ ok: true, count: 0 });
+    await User.findByIdAndUpdate(req.user._id, { $pullAll: { blockedUsers: ids } });
+    return res.json({ ok: true, count: ids.length });
+  } catch (err) {
+    console.error('users.unblockMany error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
 // ─── POST /api/users/:id/unblock ────────────────────────────────────────────
 exports.unblock = async (req, res) => {
   try {

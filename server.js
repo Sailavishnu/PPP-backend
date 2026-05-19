@@ -4,8 +4,14 @@ const mongoose = require('mongoose');
 const cors     = require('cors');
 const helmet   = require('helmet');
 const morgan   = require('morgan');
+const limits   = require('./src/middleware/rateLimit');
 
 const app = express();
+
+// Trust the loopback proxy (and any future reverse proxy) so rate-limit reads
+// the correct client IP. Without this express-rate-limit emits a validation
+// warning in dev.
+app.set('trust proxy', 1);
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
 app.use(helmet());
@@ -13,8 +19,12 @@ app.use(cors({
   origin: process.env.CLIENT_URL,
   credentials: true,
 }));
-app.use(express.json());
+// Pin a small JSON limit so oversized bodies fail fast (instead of OOM).
+app.use(express.json({ limit: '100kb' }));
 app.use(morgan('dev'));
+
+// Global per-IP ceiling. Per-route limits are stricter where it matters.
+app.use('/api', limits.api);
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/auth',          require('./src/routes/auth'));
@@ -30,6 +40,18 @@ app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
 
 // 404
 app.use((_, res) => res.status(404).json({ message: 'Route not found.' }));
+
+// JSON error handler — catches body-parser 'PayloadTooLargeError', etc.
+// Express identifies this as an error handler by its 4-arg signature; do not
+// rename or drop unused params.
+app.use(function jsonErrorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    message: err.message || 'Server error.',
+    code: err.type || err.code,
+  });
+});
 
 // ─── DB + Start ───────────────────────────────────────────────────────────────
 const { ensureSeedChannels } = require('./src/services/channels');

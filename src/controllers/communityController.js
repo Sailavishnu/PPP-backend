@@ -2,6 +2,7 @@ const mongoose  = require('mongoose');
 const Post      = require('../models/Post');
 const PostReply = require('../models/PostReply');
 const PostLike  = require('../models/PostLike');
+const { XP, award } = require('../services/xp');
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -48,6 +49,7 @@ exports.createPost = async (req, res) => {
       company, role, round, year, title,
     });
 
+    award(req.user._id, XP.post_create);
     return res.status(201).json({ post });
   } catch (err) {
     console.error('createPost error:', err);
@@ -120,6 +122,7 @@ exports.addReply = async (req, res) => {
     post.repliesCount += 1;
     await post.save();
 
+    award(req.user._id, XP.reply_create);
     return res.status(201).json({ reply, repliesCount: post.repliesCount });
   } catch (err) {
     console.error('addReply error:', err);
