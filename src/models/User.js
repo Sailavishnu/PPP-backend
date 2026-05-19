@@ -39,7 +39,22 @@ const userSchema = new mongoose.Schema({
   lastActiveDate:        { type: Date },
   streakFreezeAvailable: { type: Number, default: 1 },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
+
+  // ── Community / mentor flags ──────────────────────────────────────────
+  isSenior:     { type: Boolean, default: false },  // self-declared graduate / professional
+  isVerified:   { type: Boolean, default: false },  // admin-flipped trust badge (future)
+  company:      { type: String, trim: true },       // current employer (seniors)
+  jobRole:      { type: String, trim: true },       // 'SDE-1', 'Systems Engineer', etc.
+  gradYear:     { type: Number },                   // year actually graduated (seniors)
+  bio:          { type: String, maxlength: 280 },
+  xp:           { type: Number, default: 0 },
+
+  // ── Block list ────────────────────────────────────────────────────────
+  blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
 }, { timestamps: true });
+
+userSchema.index({ isSenior: 1, xp: -1 });
+userSchema.index({ company: 1 });
 
 // Hash password before save — only when modified and present
 userSchema.pre('save', async function () {
@@ -74,6 +89,31 @@ userSchema.methods.toPublic = function () {
     streak:             this.streak,
     skillVector:        this.skillVector,
     role:               this.role,
+    isSenior:           this.isSenior,
+    isVerified:         this.isVerified,
+    company:            this.company,
+    jobRole:            this.jobRole,
+    gradYear:           this.gradYear,
+    bio:                this.bio,
+    xp:                 this.xp,
+    blockedUsers:       this.blockedUsers,
+  };
+};
+
+// Lighter projection for the Members tab — no email, no skill vector, no blockedUsers
+userSchema.methods.toCard = function () {
+  return {
+    id:         this._id,
+    name:       this.name,
+    college:    this.college,
+    branch:     this.branch,
+    isSenior:   this.isSenior,
+    isVerified: this.isVerified,
+    company:    this.company,
+    jobRole:    this.jobRole,
+    gradYear:   this.gradYear,
+    bio:        this.bio,
+    xp:         this.xp,
   };
 };
 

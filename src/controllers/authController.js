@@ -1,6 +1,7 @@
 const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
+const { syncUserChannels } = require('../services/channels');
 const { OAuth2Client } = require('google-auth-library');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -217,8 +218,16 @@ exports.saveOnboarding = async (req, res) => {
     if (skillVector)      user.skillVector       = { ...user.skillVector, ...skillVector };
     if (dailyHours != null) user.dailyHours      = dailyHours;
 
+    // Senior self-declare
+    if (req.body.isSenior !== undefined) user.isSenior = !!req.body.isSenior;
+    if (req.body.company)  user.company  = req.body.company;
+    if (req.body.jobRole)  user.jobRole  = req.body.jobRole;
+    if (req.body.gradYear) user.gradYear = req.body.gradYear;
+    if (req.body.bio)      user.bio      = req.body.bio;
+
     user.onboardingComplete = true;
     await user.save();
+    await syncUserChannels(user);
     return res.json({ user: user.toPublic() });
   } catch (err) {
     console.error('saveOnboarding error:', err);
