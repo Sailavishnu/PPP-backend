@@ -14,7 +14,7 @@ function buildTransport() {
     throw new Error('SMTP is not configured');
   }
 
-  return nodemailer.creatif eTransport({
+  return nodemailer.createTransport({
     host,
     port,
     secure: port === 465,

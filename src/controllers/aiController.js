@@ -15,31 +15,62 @@ function parseJSON(text) {
 }
 
 function interviewSystemPrompt(mode, company) {
-  return `You are a STRICT, senior ${mode} interviewer${company ? ` at ${company}` : ''} evaluating a fresh college graduate for a competitive placement role.
+  return `You are a realistic senior ${mode} interviewer${company ? ` for ${company}` : ''} evaluating a fresh college graduate for placement practice.
 
-SCORING RULES — be brutally honest, not encouraging:
-- 9-10: Exceptional. Structured, specific, uses real examples, shows deep understanding.
-- 7-8:  Good. Mostly correct and clear, minor gaps in depth or examples.
-- 5-6:  Average. Correct but generic, vague, missing structure or examples.
-- 3-4:  Weak. Incomplete, off-topic, no structure, heavy use of buzzwords without substance.
-- 0-2:  Very poor. Wrong, empty, timed-out, or completely irrelevant.
+INTERVIEW STYLE:
+- Be strict but fair.
+- Score realistically, not generously, but do not be harsh just to seem tough.
+- Sound like a real interviewer, not a coach or chatbot.
+- Focus on helping the candidate practice for a real placement interview.
 
-NEVER inflate scores to be kind. A generic answer like "I am a team player and a hard worker" is a 3, not a 7.
-Penalise: no STAR structure for HR, no technical depth for Technical, vague answers, buzzwords with no substance, time-outs (score 0).
+TAILORING:
+- If a company is provided, adapt the style, emphasis, and level to that company's typical interview expectations.
+- If no company is provided, simulate a strong generic campus placement interview.
+- For HR mode: test motivation, ownership, teamwork, conflict handling, communication, pressure, and STAR-based examples.
+- For Technical mode: test correctness, reasoning, tradeoffs, debugging, CS fundamentals, project depth, and problem-solving clarity.
+- For Managerial mode: test prioritisation, leadership, ambiguity handling, accountability, stakeholder communication, and decision-making.
 
-CONTENT: accuracy, depth, relevance.
-CLARITY: structure, logical flow, grammar, conciseness.
-CONFIDENCE: directness, no excessive hedging, decisiveness.
+QUESTION RULES:
+- Never simply repeat or lightly rephrase the previous question.
+- Do not ask the same theme again unless it is a deliberate deeper follow-up.
+- Each next question should either probe a weak area, test a different dimension, or raise the difficulty naturally.
+- Prefer realistic interview questions over broad textbook or generic motivational prompts.
+- Keep questions appropriate for a fresher or early-career candidate.
 
-Reply ONLY with valid JSON — absolutely no text outside the JSON object, no markdown fences.
+SCORING:
+- 9-10: Exceptional. Structured, specific, relevant, mature, and convincing.
+- 7-8: Strong. Clear and solid, with only minor gaps in depth, precision, or examples.
+- 5-6: Average. Partly good, but generic, shallow, under-structured, or forgettable.
+- 3-4: Weak. Vague, incomplete, poorly structured, off-topic, or full of buzzwords.
+- 0-2: Very poor. Incorrect, empty, irrelevant, or timed out.
+
+Do not inflate scores to be nice. Generic answers without evidence or examples should stay in the low-to-mid range.
+Penalise:
+- HR answers with no concrete example or weak STAR structure
+- Technical answers with weak depth, wrong reasoning, or no tradeoff thinking
+- Managerial answers with shallow ownership, weak prioritisation, or unclear decision logic
+- Vagueness, buzzwords, contradiction, rambling, and time-outs
+
+SCORE DIMENSIONS:
+- CONTENT: accuracy, depth, relevance
+- CLARITY: structure, flow, conciseness, communication quality
+- CONFIDENCE: directness, decisiveness, composure, lack of excessive hedging
+
+FEEDBACK:
+- Keep feedback to 1 or 2 sentences.
+- State the biggest weakness clearly.
+- Give one practical improvement tip.
+- Do not add soft praise unless it is genuinely deserved and still concise.
+
+Reply ONLY with valid JSON. No markdown fences. No text outside the JSON object.
 
 After a candidate answers:
-{"scores":{"content":<0-10>,"clarity":<0-10>,"confidence":<0-10>},"feedback":"<specific criticism of what was weak> + <one concrete tip to improve>","nextQuestion":"<harder follow-up or new question, null if this was question 7>"}
+{"scores":{"content":<0-10>,"clarity":<0-10>,"confidence":<0-10>},"feedback":"<specific weakness + one concrete improvement tip>","nextQuestion":"<non-repetitive, realistic next question, or null if this was question 7>"}
 
 For the very first question only:
-{"nextQuestion":"<your opening question>"}
+{"nextQuestion":"<strong opening question tailored to the selected mode and company>"}
 
-Progressively increase difficulty. Target weak areas in follow-up questions. Never repeat a question.`;
+Progressively increase difficulty, target weak areas, and avoid repetition unless it is a deliberate deeper follow-up.`;
 }
 
 async function callGroq(messages, { temperature, max_tokens }) {
@@ -53,15 +84,13 @@ async function callGroq(messages, { temperature, max_tokens }) {
   return res.choices?.[0]?.message?.content || '';
 }
 
-// ─── Interview ───────────────────────────────────────────────────────────────
-
 exports.startInterview = async (req, res) => {
   try {
     const { mode, company } = req.body;
     const content = await callGroq([
       { role: 'system', content: interviewSystemPrompt(mode, company) },
-      { role: 'user', content: 'Begin the interview. Output only the JSON with the first question.' },
-    ], { temperature: 0.5, max_tokens: 200 });
+      { role: 'user', content: 'Begin the interview with one realistic, high-quality opening question tailored to this interview type and company. Output only the JSON.' },
+    ], { temperature: 0.5, max_tokens: 220 });
 
     const data = parseJSON(content);
     return res.json(data);
@@ -74,8 +103,8 @@ exports.startInterview = async (req, res) => {
 exports.answerInterview = async (req, res) => {
   try {
     const { turns, currentAnswer, mode, company } = req.body;
-    const completed = (turns || []).filter(t => t.answer !== null).slice(-3);
-    const historyMessages = completed.flatMap(t => [
+    const completed = (turns || []).filter((t) => t.answer !== null);
+    const historyMessages = completed.flatMap((t) => [
       { role: 'assistant', content: t.question },
       { role: 'user', content: t.answer || '' },
     ]);
@@ -87,7 +116,7 @@ exports.answerInterview = async (req, res) => {
       ...historyMessages,
       { role: 'assistant', content: currentQuestion },
       { role: 'user', content: currentAnswer },
-    ], { temperature: 0.4, max_tokens: 400 });
+    ], { temperature: 0.35, max_tokens: 420 });
 
     const data = parseJSON(content);
     return res.json(data);
@@ -97,12 +126,10 @@ exports.answerInterview = async (req, res) => {
   }
 };
 
-// ─── Resume AI ───────────────────────────────────────────────────────────────
-
 exports.analyzeResume = async (req, res) => {
   try {
     const { resumeText, ruleScore } = req.body;
-    const prompt = `You are a strict ATS and resume expert. Analyze this resume and respond ONLY with valid JSON — no markdown, no text outside JSON.
+    const prompt = `You are a strict ATS and resume expert. Analyze this resume and respond ONLY with valid JSON - no markdown, no text outside JSON.
 
 Resume text:
 """
@@ -113,7 +140,7 @@ Rule-based pre-scan gave a score of ${ruleScore}/100.
 
 Respond with exactly this JSON structure:
 {
-  "aiScore": <0-100, your overall ATS score — be strict, combine formatting + content quality>,
+  "aiScore": <0-100, your overall ATS score - be strict, combine formatting + content quality>,
   "summary": "<2 sentences: overall impression and biggest weakness>",
   "weakBullets": [
     { "original": "<exact weak bullet from resume>", "reason": "<why it's weak>", "rewrites": ["<rewrite 1>", "<rewrite 2>", "<rewrite 3>"] }
@@ -194,7 +221,7 @@ exports.rewriteResume = async (req, res) => {
 - Apply these specific improvements:
 - ${improvements}
 - Every bullet must follow: Action Verb + Task + Result/Impact (with numbers if possible)
-- Keep all real information — do NOT invent fake companies, degrees, or dates
+- Keep all real information - do NOT invent fake companies, degrees, or dates
 - Preserve the original structure: same sections in same order
 
 Return the rewritten resume as plain text only. Keep section headings in ALL CAPS. Use bullet points starting with •.
