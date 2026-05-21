@@ -2,7 +2,7 @@ const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
 const { syncUserChannels } = require('../services/channels');
-const { sendWelcomeEmail } = require('../services/welcomeEmail');
+const { sendWelcomeEmail, sendPasswordResetEmail } = require('../services/mailer');
 const { OAuth2Client } = require('google-auth-library');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -12,6 +12,7 @@ const generateToken = (id) =>
 
 const isProd = process.env.NODE_ENV === 'production';
 const skipEmailVerify = process.env.SKIP_EMAIL_VERIFY === 'true' || !isProd;
+const appUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 
 function setAuthCookie(res, token) {
   res.cookie('ppp_token', token, {
@@ -121,9 +122,9 @@ exports.forgotPassword = async (req, res) => {
     user.passwordResetExpires = Date.now() + 60 * 60 * 1000; // 1 hour
     await user.save({ validateBeforeSave: false });
 
-    // In prod: send email with reset link. For now just return the raw token so you can test.
-    const resetUrl = `${process.env.CLIENT_URL}/reset-password/${rawToken}`;
-    if (!isProd) console.log('🔑 Password reset link (dev only):', resetUrl);
+    const resetUrl = `${appUrl}/reset-password/${rawToken}`;
+    await sendPasswordResetEmail(user, resetUrl);
+    console.log(`📨 Password reset email queued for ${user.email}`);
 
     return res.json({ message: 'If that email is registered, a reset link has been sent.' });
   } catch (err) {

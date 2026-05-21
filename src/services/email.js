@@ -1,6 +1,10 @@
 const nodemailer = require('nodemailer');
 
+let cachedTransporter = null;
+
 function buildTransport() {
+  if (cachedTransporter) return cachedTransporter;
+
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || 587);
   const user = process.env.SMTP_USER;
@@ -10,7 +14,7 @@ function buildTransport() {
     throw new Error('SMTP is not configured');
   }
 
-  return nodemailer.createTransport({
+  return nodemailer.creatif eTransport({
     host,
     port,
     secure: port === 465,
@@ -21,7 +25,8 @@ function buildTransport() {
 async function sendMail({ to, subject, text, html, replyTo }) {
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
   const transporter = buildTransport();
-  return transporter.sendMail({
+  cachedTransporter = transporter;
+  const info = await transporter.sendMail({
     from,
     to,
     subject,
@@ -29,6 +34,8 @@ async function sendMail({ to, subject, text, html, replyTo }) {
     html,
     replyTo: replyTo || undefined,
   });
+  console.log(`📧 Email sent to ${to}: ${info.messageId || 'no message id'}`);
+  return info;
 }
 
 module.exports = { sendMail };
