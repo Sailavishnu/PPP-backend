@@ -23,7 +23,7 @@ exports.saveResult = Joi.object({
     numQuestions:       Joi.number().integer().min(1).max(200),
     timePerQuestionSec: Joi.number().integer().min(10).max(600),
   }).unknown(true),
-  attempts:       Joi.array().items(attempt).max(200),
+  attempts:       Joi.array().items(attempt).min(1).max(200),
   totalQuestions: Joi.number().integer().min(1).max(200).required(),
   correctCount:   Joi.number().integer().min(0).required(),
   wrongCount:     Joi.number().integer().min(0),

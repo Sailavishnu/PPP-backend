@@ -2,12 +2,33 @@ const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
 const { syncUserChannels } = require('../services/channels');
+const { sendWelcomeEmail } = require('../services/welcomeEmail');
 const { OAuth2Client } = require('google-auth-library');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN });
+
+const isProd = process.env.NODE_ENV === 'production';
+const skipEmailVerify = process.env.SKIP_EMAIL_VERIFY === 'true' || !isProd;
+
+function setAuthCookie(res, token) {
+  res.cookie('ppp_token', token, {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+}
+
+function clearAuthCookie(res) {
+  res.clearCookie('ppp_token', {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+  });
+}
 
 // ─── POST /api/auth/signup ────────────────────────────────────────────────────
 exports.signup = async (req, res) => {
@@ -27,11 +48,25 @@ exports.signup = async (req, res) => {
     const user = await User.create({
       name, email, phone: cleanPhone, password,
       college, branch, currentYear, targetGradYear,
-      isEmailVerified: true,
+      isEmailVerified: skipEmailVerify,
     });
 
+    if (!skipEmailVerify) {
+      user.emailVerifyToken = crypto.randomBytes(24).toString('hex');
+      user.emailVerifyExpires = Date.now() + 24 * 60 * 60 * 1000;
+      await user.save({ validateBeforeSave: false });
+      sendWelcomeEmail(user).catch(err =>
+        console.warn('welcome email failed:', err.message)
+      );
+      return res.status(201).json({ message: 'Please verify your email to continue.' });
+    }
+
     const token = generateToken(user._id);
-    return res.status(201).json({ token, user: user.toPublic() });
+    setAuthCookie(res, token);
+    sendWelcomeEmail(user).catch(err =>
+      console.warn('welcome email failed:', err.message)
+    );
+    return res.status(201).json({ user: user.toPublic() });
   } catch (err) {
     console.error('signup error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -58,7 +93,8 @@ exports.login = async (req, res) => {
       });
 
     const token = generateToken(user._id);
-    return res.json({ token, user: user.toPublic() });
+    setAuthCookie(res, token);
+    return res.json({ user: user.toPublic() });
   } catch (err) {
     console.error('login error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -87,7 +123,7 @@ exports.forgotPassword = async (req, res) => {
 
     // In prod: send email with reset link. For now just return the raw token so you can test.
     const resetUrl = `${process.env.CLIENT_URL}/reset-password/${rawToken}`;
-    console.log('🔑 Password reset link (dev only):', resetUrl);
+    if (!isProd) console.log('🔑 Password reset link (dev only):', resetUrl);
 
     return res.json({ message: 'If that email is registered, a reset link has been sent.' });
   } catch (err) {
@@ -118,7 +154,8 @@ exports.resetPassword = async (req, res) => {
     await user.save();
 
     const token = generateToken(user._id);
-    return res.json({ message: 'Password reset successful.', token, user: user.toPublic() });
+    setAuthCookie(res, token);
+    return res.json({ message: 'Password reset successful.', user: user.toPublic() });
   } catch (err) {
     console.error('resetPassword error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -174,7 +211,8 @@ exports.googleAuth = async (req, res) => {
 
       // Existing Google user — direct login
       const token = generateToken(user._id);
-      return res.json({ token, user: user.toPublic(), needsProfile: false });
+      setAuthCookie(res, token);
+      return res.json({ user: user.toPublic(), needsProfile: false });
     }
 
     // New Google user — create minimal record, profile to be filled next
@@ -188,7 +226,11 @@ exports.googleAuth = async (req, res) => {
     });
 
     const token = generateToken(user._id);
-    return res.status(201).json({ token, user: user.toPublic(), needsProfile: true });
+    setAuthCookie(res, token);
+    sendWelcomeEmail(user).catch(err =>
+      console.warn('welcome email failed:', err.message)
+    );
+    return res.status(201).json({ user: user.toPublic(), needsProfile: true });
   } catch (err) {
     console.error('googleAuth error:', err);
     return res.status(500).json({ message: 'Google sign-in failed.', error: err.message });
@@ -257,4 +299,10 @@ exports.saveOnboarding = async (req, res) => {
     console.error('saveOnboarding error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
+};
+
+// ─── POST /api/auth/logout ───────────────────────────────────────────────────
+exports.logout = async (_req, res) => {
+  clearAuthCookie(res);
+  return res.json({ ok: true });
 };

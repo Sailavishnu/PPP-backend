@@ -6,6 +6,7 @@ const objectId = Joi.string().pattern(/^[a-f0-9]{24}$/i);
 // non-digits first, then validate the bare 10-digit form. Stored as 10 digits.
 const phone = Joi.string()
   .custom((raw, helpers) => {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return undefined;
     const digits = String(raw).replace(/\D/g, '').slice(-10);
     if (!/^[6-9]\d{9}$/.test(digits)) {
       return helpers.message({ custom: 'phone must be a valid 10-digit Indian mobile number' });

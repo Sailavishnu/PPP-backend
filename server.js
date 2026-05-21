@@ -4,7 +4,9 @@ const mongoose = require('mongoose');
 const cors     = require('cors');
 const helmet   = require('helmet');
 const morgan   = require('morgan');
+const cookieParser = require('cookie-parser');
 const limits   = require('./src/middleware/rateLimit');
+const originCheck = require('./src/middleware/originCheck');
 
 const app = express();
 
@@ -19,9 +21,11 @@ app.use(cors({
   origin: process.env.CLIENT_URL,
   credentials: true,
 }));
+app.use(cookieParser());
 // Pin a small JSON limit so oversized bodies fail fast (instead of OOM).
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan('dev'));
+app.use(originCheck);
 
 // Global per-IP ceiling. Per-route limits are stricter where it matters.
 app.use('/api', limits.api);
@@ -34,6 +38,7 @@ app.use('/api/chat',          require('./src/routes/chat'));
 app.use('/api/prefs',         require('./src/routes/prefs'));
 app.use('/api/users',         require('./src/routes/users'));
 app.use('/api/notifications', require('./src/routes/notifications'));
+app.use('/api/ai',            require('./src/routes/ai'));
 
 // Health check
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
@@ -58,7 +63,7 @@ const { ensureSeedChannels } = require('./src/services/channels');
 
 mongoose.connect(process.env.MONGO_URI)
   .then(async () => {
-    console.log('✅ MongoDB connected →', process.env.MONGO_URI);
+    console.log('✅ MongoDB connected');
     await ensureSeedChannels();
     app.listen(process.env.PORT, () =>
       console.log(`🚀 Server running on http://localhost:${process.env.PORT}`)

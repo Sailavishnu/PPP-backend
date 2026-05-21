@@ -10,6 +10,7 @@ router.post('/login',                 limits.auth, validate(S.login),          c
 router.post('/google',                limits.auth, validate(S.googleAuth),     ctrl.googleAuth);
 router.post('/forgot-password',       limits.auth, validate(S.forgotPassword), ctrl.forgotPassword);
 router.post('/reset-password/:token', limits.auth, validate(S.resetPassword),  ctrl.resetPassword);
+router.post('/logout',                                                   ctrl.logout);
 
 router.get ('/me',         protect, ctrl.getMe);
 router.put ('/onboarding', protect, validate(S.onboarding),    ctrl.saveOnboarding);

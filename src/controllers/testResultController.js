@@ -15,28 +15,47 @@ exports.saveResult = async (req, res) => {
       score, totalTimeSec,
     } = req.body;
 
-    if (score == null || totalQuestions == null || correctCount == null)
+    const attemptList = Array.isArray(attempts) ? attempts : [];
+    let finalTotal = totalQuestions;
+    let finalCorrect = correctCount;
+    let finalWrong = wrongCount ?? 0;
+    let finalTimedOut = timedOutCount ?? 0;
+    let finalScore = score;
+
+    if (attemptList.length) {
+      finalTotal = attemptList.length;
+      finalCorrect = attemptList.filter(a => a.isCorrect).length;
+      finalTimedOut = attemptList.filter(a => a.timedOut).length;
+      finalWrong = Math.max(0, finalTotal - finalCorrect - finalTimedOut);
+      finalScore = finalTotal ? Math.round((finalCorrect / finalTotal) * 100) : 0;
+    }
+
+    if (finalScore == null || finalTotal == null || finalCorrect == null)
       return res.status(400).json({ message: 'score, totalQuestions and correctCount are required.' });
 
     const result = await TestResult.create({
       userId: req.user._id,
       module,
       config,
-      attempts,
-      totalQuestions,
-      correctCount,
-      wrongCount:    wrongCount    ?? 0,
-      timedOutCount: timedOutCount ?? 0,
-      score,
+      attempts: attemptList,
+      totalQuestions: finalTotal,
+      correctCount:   finalCorrect,
+      wrongCount:     finalWrong,
+      timedOutCount:  finalTimedOut,
+      score:          finalScore,
       totalTimeSec,
     });
 
     // XP: base award for finishing + bonus for 90%+
-    const base = XP[`${module}_quiz`] || 0;
-    const bonus = score >= 90 ? XP.high_score : 0;
-    if (base + bonus) award(req.user._id, base + bonus);
+    let xpEarned = 0;
+    if (attemptList.length) {
+      const base = XP[`${module}_quiz`] || 0;
+      const bonus = finalScore >= 90 ? XP.high_score : 0;
+      xpEarned = base + bonus;
+      if (xpEarned) award(req.user._id, xpEarned);
+    }
 
-    return res.status(201).json({ result, xpEarned: base + bonus });
+    return res.status(201).json({ result, xpEarned });
   } catch (err) {
     console.error('saveResult error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
