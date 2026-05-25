@@ -12,6 +12,13 @@ const attempt = Joi.object({
   isCorrect:      Joi.boolean().required(),
   timedOut:       Joi.boolean(),
   timeTakenSec:   Joi.number().min(0),
+  aiScores: Joi.object({
+    content: Joi.number().min(0).max(10),
+    clarity: Joi.number().min(0).max(10),
+    confidence: Joi.number().min(0).max(10),
+  }),
+  feedback: Joi.string().allow(''),
+  prompt: Joi.string().allow(''),
 }).unknown(true);
 
 exports.saveResult = Joi.object({
@@ -22,6 +29,8 @@ exports.saveResult = Joi.object({
     difficulty:         Joi.string().valid('All', 'Easy', 'Medium', 'Hard'),
     numQuestions:       Joi.number().integer().min(1).max(200),
     timePerQuestionSec: Joi.number().integer().min(10).max(600),
+    mode:               Joi.string().allow(''),
+    company:            Joi.string().allow('', null),
   }).unknown(true),
   attempts:       Joi.array().items(attempt).min(1).max(200),
   totalQuestions: Joi.number().integer().min(1).max(200).required(),
@@ -33,10 +42,10 @@ exports.saveResult = Joi.object({
 }).unknown(true);
 
 exports.moduleParam = Joi.object({
-  module: Joi.string().valid('aptitude', 'subject', 'interview').required(),
+  module: Joi.string().valid('aptitude', 'subject', 'interview', 'ai_interview').required(),
 });
 
 exports.moduleAndId = Joi.object({
-  module: Joi.string().valid('aptitude', 'subject', 'interview').required(),
+  module: Joi.string().valid('aptitude', 'subject', 'interview', 'ai_interview').required(),
   id:     Joi.string().pattern(/^[a-f0-9]{24}$/i).required(),
 });

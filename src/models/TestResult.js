@@ -15,6 +15,13 @@ const questionAttemptSchema = new mongoose.Schema({
   isCorrect:      { type: Boolean, required: true },
   timedOut:       { type: Boolean, default: false },
   timeTakenSec:   { type: Number },
+  aiScores: {
+    content:    { type: Number, min: 0, max: 10 },
+    clarity:    { type: Number, min: 0, max: 10 },
+    confidence: { type: Number, min: 0, max: 10 },
+  },
+  feedback:       { type: String },
+  prompt:         { type: String },
 }, { _id: false });
 
 const testResultSchema = new mongoose.Schema({
@@ -27,7 +34,7 @@ const testResultSchema = new mongoose.Schema({
 
   module: {
     type: String,
-    enum: ['aptitude', 'subject', 'interview'],
+    enum: ['aptitude', 'subject', 'interview', 'ai_interview'],
     required: true,
   },
 
@@ -38,6 +45,8 @@ const testResultSchema = new mongoose.Schema({
     difficulty:         { type: String, enum: ['All', 'Easy', 'Medium', 'Hard'], default: 'All' },
     numQuestions:       { type: Number },
     timePerQuestionSec: { type: Number },
+    mode:               { type: String },
+    company:            { type: String },
   },
 
   attempts: [questionAttemptSchema],

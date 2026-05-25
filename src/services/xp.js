@@ -5,6 +5,7 @@ const XP = {
   aptitude_quiz: 15,
   subject_quiz:  15,
   interview_quiz: 25,
+  ai_interview_quiz: 40,
   post_create:   30,
   reply_create:  5,
   // Bonus for a perfect score (>= 90%)

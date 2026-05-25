@@ -32,6 +32,7 @@ app.use('/api', limits.api);
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/auth',          require('./src/routes/auth'));
+app.use('/api/dashboard',     require('./src/routes/dashboard'));
 app.use('/api/results',       require('./src/routes/results'));
 app.use('/api/community',     require('./src/routes/community'));
 app.use('/api/chat',          require('./src/routes/chat'));

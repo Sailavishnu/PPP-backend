@@ -1,12 +1,14 @@
 const TestResult = require('../models/TestResult');
+const User = require('../models/User');
 const { XP, award } = require('../services/xp');
+const { recordUserActivity } = require('../services/activity');
 
 // ─── POST /api/results/:module ────────────────────────────────────────────────
 // Save a completed test. :module must be aptitude | subject | interview
 exports.saveResult = async (req, res) => {
   try {
     const { module } = req.params;
-    if (!['aptitude', 'subject', 'interview'].includes(module))
+    if (!['aptitude', 'subject', 'interview', 'ai_interview'].includes(module))
       return res.status(400).json({ message: 'Invalid module.' });
 
     const {
@@ -46,6 +48,9 @@ exports.saveResult = async (req, res) => {
       totalTimeSec,
     });
 
+    const activityUser = await User.findById(req.user._id);
+    await recordUserActivity(activityUser, result.takenAt || new Date());
+
     // XP: base award for finishing + bonus for 90%+
     let xpEarned = 0;
     if (attemptList.length) {
@@ -67,7 +72,7 @@ exports.saveResult = async (req, res) => {
 exports.getResults = async (req, res) => {
   try {
     const { module } = req.params;
-    if (!['aptitude', 'subject', 'interview'].includes(module))
+    if (!['aptitude', 'subject', 'interview', 'ai_interview'].includes(module))
       return res.status(400).json({ message: 'Invalid module.' });
 
     const results = await TestResult
@@ -79,6 +84,30 @@ exports.getResults = async (req, res) => {
     return res.json({ results });
   } catch (err) {
     console.error('getResults error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// GET /api/results/history?module=<optional>
+exports.getHistory = async (req, res) => {
+  try {
+    const { module } = req.query;
+    const allowed = ['aptitude', 'subject', 'interview', 'ai_interview'];
+    if (module && !allowed.includes(module))
+      return res.status(400).json({ message: 'Invalid module filter.' });
+
+    const filter = { userId: req.user._id };
+    if (module) filter.module = module;
+
+    const results = await TestResult
+      .find(filter)
+      .sort({ takenAt: -1 })
+      .limit(200)
+      .select('module config totalQuestions correctCount wrongCount timedOutCount score totalTimeSec takenAt');
+
+    return res.json({ results });
+  } catch (err) {
+    console.error('getHistory error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };
