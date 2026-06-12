@@ -199,9 +199,41 @@ function buildSupportReplyEmail({ name, email, requestTitle, responseMessage }) 
   return { subject, text, html, to: email };
 }
 
+function buildPlatformNotificationEmail({ title, subject, message, platformName = 'PPP', footerText = 'Generated Automatically By PPP' }) {
+  const safeTitle = escapeHtml(title);
+  const safeSubject = escapeHtml(subject);
+  const safeMessage = escapeHtml(message).replace(/\n/g, '<br>');
+  const safePlatform = escapeHtml(platformName);
+  const safeFooter = escapeHtml(footerText);
+
+  return {
+    subject: safeSubject,
+    text: `${platformName}\n\n${message}\n\nThank you for being a part of PPP.\n\nRegards,\nPPP Team`,
+    html: `
+      <div style="max-width:680px;margin:0 auto;padding:28px 16px;font-family:Arial,Helvetica,sans-serif;background:#0f1220;color:#e9edf7;">
+        <div style="border:1px solid rgba(255,255,255,0.08);border-radius:24px;background:#11162a;padding:28px;">
+          <div style="font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9aa5d6;margin-bottom:8px;">PPP Platform Notification</div>
+          <div style="font-size:30px;line-height:1.2;font-weight:800;color:#fff;margin-bottom:12px;">${safeTitle}</div>
+          <div style="font-size:15px;line-height:1.7;color:#e4def1;">
+            <p style="margin:0 0 14px;">Hello,</p>
+            <p style="margin:0 0 14px;white-space:pre-wrap;">${safeMessage}</p>
+            <p style="margin:0 0 14px;">Thank you for being a part of PPP.</p>
+            <p style="margin:0;">Regards,<br>PPP Team</p>
+          </div>
+          <div style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#9aa5d6;">
+            Generated Automatically By ${safePlatform}. ${safeFooter}
+          </div>
+        </div>
+      </div>
+    `,
+    to: '',
+  };
+}
+
 module.exports = {
   buildWelcomeEmail,
   buildPasswordResetEmail,
   buildSupportReplyEmail,
+  buildPlatformNotificationEmail,
   escapeHtml,
 };

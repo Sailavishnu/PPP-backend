@@ -1,5 +1,5 @@
 const { sendMail } = require('./email');
-const { buildWelcomeEmail, buildPasswordResetEmail, buildSupportReplyEmail } = require('./emailTemplates');
+const { buildWelcomeEmail, buildPasswordResetEmail, buildSupportReplyEmail, buildPlatformNotificationEmail } = require('./emailTemplates');
 
 async function sendWelcomeEmail(user) {
   if (!user?.email) return;
@@ -33,11 +33,25 @@ async function sendSupportReplyEmail({ name, email, requestTitle, responseMessag
   await sendMail(payload);
 }
 
+async function sendPlatformNotificationEmail({ to, title, subject, message, platformName, footerText, replyTo }) {
+  const payload = buildPlatformNotificationEmail({
+    title,
+    subject,
+    message,
+    platformName,
+    footerText,
+  });
+  payload.to = to;
+  await sendMail({ ...payload, replyTo });
+}
+
 module.exports = {
   sendWelcomeEmail,
   sendPasswordResetEmail,
   sendSupportReplyEmail,
+  sendPlatformNotificationEmail,
   buildWelcomeEmail,
   buildPasswordResetEmail,
   buildSupportReplyEmail,
+  buildPlatformNotificationEmail,
 };

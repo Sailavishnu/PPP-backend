@@ -1,16 +1,24 @@
-// Basic CSRF mitigation: for state-changing requests, enforce Origin matches CLIENT_URL.
-// Allows same-site requests without Origin (e.g., curl) and in dev.
-module.exports = function originCheck(req, res, next) {
-  const method = req.method.toUpperCase();
-  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return next();
+const maintenanceMode = require('./maintenanceMode');
 
-  const origin = req.headers.origin;
-  const allowed = process.env.CLIENT_URL;
-  if (!origin || !allowed) return next();
+const unsafeMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-  if (origin !== allowed) {
-    return res.status(403).json({ message: 'Invalid origin.' });
+module.exports = async function originCheck(req, res, next) {
+  try {
+    await maintenanceMode(req, res, async () => {
+      if (!unsafeMethods.has(req.method)) {
+        return next();
+      }
+
+      const allowedOrigin = process.env.CLIENT_URL || '';
+      const origin = req.headers.origin || '';
+
+      if (allowedOrigin && origin && origin !== allowedOrigin) {
+        return res.status(403).json({ message: 'Request origin not allowed.' });
+      }
+
+      return next();
+    });
+  } catch {
+    return res.status(500).json({ message: 'Something went wrong.' });
   }
-
-  return next();
 };

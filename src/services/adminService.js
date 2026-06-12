@@ -4,8 +4,11 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const TestResult = require('../models/TestResult');
 const SupportTicket = require('../models/SupportTicket');
+const AdminNotification = require('../models/AdminNotification');
+const AdminSetting = require('../models/AdminSetting');
+const AdminHistory = require('../models/AdminHistory');
 const { logAdminAction } = require('./auditService');
-const { sendSupportReplyEmail } = require('./mailer');
+const { sendSupportReplyEmail, sendPlatformNotificationEmail } = require('./mailer');
 
 const isProd = process.env.NODE_ENV === 'production';
 const ADMIN_COOKIE_NAME = 'ppp_admin_token';
@@ -125,6 +128,265 @@ async function getDashboardMetrics() {
   ]);
 
   return { totalUsers, activeUsers, suspendedUsers, newUsersThisWeek };
+}
+
+async function getAdminSettings() {
+  const settings = await AdminSetting.findOne({ key: 'singleton' }).lean();
+  if (settings) return settings;
+
+  return {
+    key: 'singleton',
+    general: {
+      platformName: 'PPP',
+      supportEmail: '',
+      contactEmail: '',
+      footerText: '',
+    },
+    notification: {
+      senderName: 'PPP Team',
+      senderEmail: '',
+      replyToEmail: '',
+      emailFooter: '',
+    },
+    maintenance: {
+      enabled: false,
+      message: 'PPP is currently under maintenance. Please check back later.',
+    },
+  };
+}
+
+async function updateAdminSettings(section, payload, admin) {
+  const settings = await AdminSetting.findOneAndUpdate(
+    { key: 'singleton' },
+    { $set: { [section]: payload } },
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  ).lean();
+
+  logAdminAction(
+    section === 'general'
+      ? 'GENERAL_SETTINGS_UPDATED'
+      : section === 'notification'
+        ? 'NOTIFICATION_SETTINGS_UPDATED'
+        : 'MAINTENANCE_MODE_CHANGED',
+    {
+      adminId: admin.id,
+      adminEmail: admin.email,
+      section,
+      payload,
+    },
+    'settings'
+  );
+
+  return settings;
+}
+
+async function resetAdminSettings(admin) {
+  await AdminSetting.deleteOne({ key: 'singleton' });
+
+  logAdminAction(
+    'ADMIN_SETTINGS_RESET',
+    {
+      adminId: admin.id,
+      adminEmail: admin.email,
+    },
+    'settings'
+  );
+
+  return getAdminSettings();
+}
+
+function buildRecipientFilter(recipientType) {
+  if (recipientType === 'active_users') {
+    return { $or: [{ accountStatus: 'active' }, { accountStatus: { $exists: false } }] };
+  }
+  return {};
+}
+
+async function countRecipients(recipientType, recipientUserId) {
+  if (recipientType === 'specific_user') {
+    return recipientUserId ? 1 : 0;
+  }
+  return User.countDocuments(buildRecipientFilter(recipientType));
+}
+
+async function fetchRecipients(recipientType, recipientUserId) {
+  if (recipientType === 'specific_user') {
+    const user = await User.findById(recipientUserId).select('name email accountStatus').lean();
+    return user ? [user] : [];
+  }
+
+  return User.find(buildRecipientFilter(recipientType))
+    .select('name email accountStatus')
+    .lean();
+}
+
+async function createNotificationCampaign(data, admin, sendImmediately = false) {
+  const settings = await getAdminSettings();
+  const recipientCount = await countRecipients(data.recipientType, data.recipientUserId);
+  const status = sendImmediately ? 'sent' : 'draft';
+  const campaign = await AdminNotification.create({
+    title: data.title,
+    subject: data.subject,
+    message: data.message,
+    recipientType: data.recipientType,
+    recipientUserId: data.recipientUserId || undefined,
+    recipientCount,
+    status,
+    sentBy: admin.email,
+    sentDate: sendImmediately ? new Date() : undefined,
+    deliveryStatus: sendImmediately ? 'sent' : 'draft',
+  });
+
+  if (!sendImmediately) {
+    logAdminAction('NOTIFICATION_DRAFT_SAVED', {
+      adminId: admin.id,
+      adminEmail: admin.email,
+      notificationId: campaign._id.toString(),
+      title: campaign.title,
+      recipientType: campaign.recipientType,
+      recipientCount,
+    }, 'notifications');
+    return { campaign, sentCount: 0, failedCount: 0, settings };
+  }
+
+  const recipients = await fetchRecipients(data.recipientType, data.recipientUserId);
+  let sentCount = 0;
+  let failedCount = 0;
+
+  for (const recipient of recipients) {
+    try {
+      await sendPlatformNotificationEmail({
+        to: recipient.email,
+        title: campaign.title,
+        subject: campaign.subject,
+        message: campaign.message,
+        platformName: settings.general?.platformName || 'PPP',
+        footerText: settings.notification?.emailFooter || settings.general?.footerText || 'Generated Automatically By PPP',
+        replyTo: settings.notification?.replyToEmail || undefined,
+      });
+      sentCount += 1;
+    } catch {
+      failedCount += 1;
+    }
+  }
+
+  campaign.deliveryStatus = failedCount > 0 && sentCount === 0 ? 'failed' : 'sent';
+  campaign.recipientCount = recipients.length;
+  await campaign.save();
+
+  logAdminAction('NOTIFICATION_SENT', {
+    adminId: admin.id,
+    adminEmail: admin.email,
+    notificationId: campaign._id.toString(),
+    title: campaign.title,
+    recipientType: campaign.recipientType,
+    recipientCount: recipients.length,
+    sentCount,
+    failedCount,
+  }, 'notifications');
+
+  return { campaign, sentCount, failedCount, settings };
+}
+
+async function listNotifications({ page, limit, search, status }) {
+  const query = {};
+
+  if (search) {
+    query.$or = [
+      { title: { $regex: search, $options: 'i' } },
+      { subject: { $regex: search, $options: 'i' } },
+      { sentBy: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  if (status) {
+    query.status = status;
+  }
+
+  const total = await AdminNotification.countDocuments(query);
+  const notifications = await AdminNotification.find(query)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean();
+
+  const [sentCount, draftCount, failedCount, sentTodayCount, deliveryTotals] = await Promise.all([
+    AdminNotification.countDocuments({ status: 'sent' }),
+    AdminNotification.countDocuments({ status: 'draft' }),
+    AdminNotification.countDocuments({ status: 'failed' }),
+    AdminNotification.countDocuments({
+      status: 'sent',
+      sentDate: { $gte: new Date(new Date().setHours(0, 0, 0, 0)) },
+    }),
+    AdminNotification.aggregate([
+      { $match: { status: { $in: ['sent', 'failed'] } } },
+      {
+        $group: {
+          _id: null,
+          sentRecipients: {
+            $sum: { $cond: [{ $eq: ['$status', 'sent'] }, '$recipientCount', 0] },
+          },
+          attemptedRecipients: { $sum: '$recipientCount' },
+        },
+      },
+    ]),
+  ]);
+
+  const totals = deliveryTotals[0] || { sentRecipients: 0, attemptedRecipients: 0 };
+  const deliverySuccessRate = totals.attemptedRecipients > 0
+    ? Math.round((totals.sentRecipients / totals.attemptedRecipients) * 100)
+    : 100;
+
+  return {
+    notifications,
+    pagination: {
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      limit,
+    },
+    stats: {
+      totalNotificationsSent: sentCount,
+      draftNotifications: draftCount,
+      notificationsSentToday: sentTodayCount,
+      deliverySuccessRate,
+    },
+  };
+}
+
+async function listAdminHistory({ page, limit, search, module }) {
+  const query = {};
+  if (search) {
+    query.$or = [
+      { adminEmail: { $regex: search, $options: 'i' } },
+      { action: { $regex: search, $options: 'i' } },
+      { module: { $regex: search, $options: 'i' } },
+    ];
+  }
+  if (module) {
+    query.module = module;
+  }
+
+  const total = await AdminHistory.countDocuments(query);
+  const history = await AdminHistory.find(query)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean();
+
+  return {
+    history,
+    pagination: {
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      limit,
+    },
+  };
+}
+
+async function getNotificationById(notificationId) {
+  return AdminNotification.findById(notificationId).lean();
 }
 
 async function getAnalyticsSummary() {
@@ -512,19 +774,26 @@ async function saveAdminNotes(userId, notes, admin) {
 module.exports = {
   ADMIN_COOKIE_NAME,
   getAnalyticsSummary,
+  getAdminSettings,
   clearAdminAuthCookie,
   createAdminToken,
+  createNotificationCampaign,
   ensureAdminConfig,
   getAdminTokenFromRequest,
   getDashboardMetrics,
   getRecentActivity,
+  getNotificationById,
   getSupportTicketById,
   getSupportTickets,
+  listAdminHistory,
+  listNotifications,
   getUserDetails,
   getUsersList,
   replyToSupportTicket,
   saveAdminNotes,
   setAdminAuthCookie,
+  resetAdminSettings,
+  updateAdminSettings,
   updateSupportTicket,
   updateUserStatus,
   validateAdminCredentials,

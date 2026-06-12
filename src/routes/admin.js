@@ -17,5 +17,15 @@ router.get('/support', validate(S.supportQuery, 'query'), ctrl.getSupportTickets
 router.get('/support/:id', validate(S.userParams, 'params'), ctrl.getSupportTicketById);
 router.patch('/support/:id', validate(S.userParams, 'params'), validate(S.supportUpdate), ctrl.updateSupportTicket);
 router.post('/support/:id/reply', validate(S.userParams, 'params'), validate(S.supportReply), ctrl.replyToSupportTicket);
+router.get('/notifications', validate(S.notificationsQuery, 'query'), ctrl.getNotifications);
+router.get('/notifications/:id', validate(S.userParams, 'params'), ctrl.getNotificationById);
+router.post('/notifications/draft', validate(S.notificationDraft), ctrl.saveNotificationDraft);
+router.post('/notifications/send', validate(S.notificationSend), ctrl.sendNotification);
+router.get('/settings', ctrl.getSettings);
+router.put('/settings/general', validate(S.settingsGeneral), ctrl.updateGeneralSettings);
+router.put('/settings/notification', validate(S.settingsNotification), ctrl.updateNotificationSettings);
+router.put('/settings/maintenance', validate(S.settingsMaintenance), ctrl.updateMaintenanceSettings);
+router.post('/settings/reset', ctrl.resetSettings);
+router.get('/history', validate(S.historyQuery, 'query'), ctrl.getHistory);
 
 module.exports = router;
