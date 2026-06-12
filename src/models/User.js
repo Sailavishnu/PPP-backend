@@ -24,6 +24,9 @@ const userSchema = new mongoose.Schema({
   emailVerifyExpires:   { type: Date,   select: false },
   passwordResetToken:   { type: String, select: false },
   passwordResetExpires: { type: Date,   select: false },
+  accountStatus:        { type: String, enum: ['active', 'suspended'], default: 'active' },
+  adminNotes:           { type: String, default: '', maxlength: 2000 },
+  lastLoginAt:          { type: Date },
   onboardingComplete:   { type: Boolean, default: false },
   diagnosticComplete:   { type: Boolean, default: false },
 
@@ -85,6 +88,7 @@ userSchema.methods.toPublic = function () {
     targetDate:         this.targetDate,
     isEmailVerified:    this.isEmailVerified,
     isGoogleUser:       this.isGoogleUser,
+    accountStatus:      this.accountStatus,
     onboardingComplete: this.onboardingComplete,
     diagnosticComplete: this.diagnosticComplete,
     currentStage:       this.currentStage,

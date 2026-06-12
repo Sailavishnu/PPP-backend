@@ -93,6 +93,13 @@ exports.login = async (req, res) => {
         code: 'UNVERIFIED',
       });
 
+    if (user.accountStatus === 'suspended') {
+      return res.status(403).json({ message: 'Your account is suspended.' });
+    }
+
+    user.lastLoginAt = new Date();
+    await user.save({ validateBeforeSave: false });
+
     const token = generateToken(user._id);
     setAuthCookie(res, token);
     return res.json({ user: user.toPublic() });
@@ -152,6 +159,7 @@ exports.resetPassword = async (req, res) => {
     user.password             = password;  // pre-save hook hashes it
     user.passwordResetToken   = undefined;
     user.passwordResetExpires = undefined;
+    user.lastLoginAt          = new Date();
     await user.save();
 
     const token = generateToken(user._id);
@@ -211,6 +219,13 @@ exports.googleAuth = async (req, res) => {
         });
 
       // Existing Google user — direct login
+      if (user.accountStatus === 'suspended') {
+        return res.status(403).json({ message: 'Your account is suspended.' });
+      }
+
+      user.lastLoginAt = new Date();
+      await user.save({ validateBeforeSave: false });
+
       const token = generateToken(user._id);
       setAuthCookie(res, token);
       return res.json({ user: user.toPublic(), needsProfile: false });

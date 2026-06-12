@@ -19,6 +19,14 @@ const auth = rateLimit({
   message: { message: 'Too many auth attempts. Try again in 15 minutes.' },
 });
 
+const adminLogin = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Try again in 15 minutes.' },
+});
+
 // Writes (messages, posts, replies) — per-user when possible, per-IP fallback.
 const write = rateLimit({
   windowMs: 60 * 1000,
@@ -29,4 +37,4 @@ const write = rateLimit({
   message: { message: 'You\'re sending things too fast.' },
 });
 
-module.exports = { api, auth, write };
+module.exports = { api, auth, adminLogin, write };

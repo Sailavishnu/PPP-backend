@@ -40,6 +40,8 @@ app.use('/api/prefs',         require('./src/routes/prefs'));
 app.use('/api/users',         require('./src/routes/users'));
 app.use('/api/notifications', require('./src/routes/notifications'));
 app.use('/api/ai',            require('./src/routes/ai'));
+app.use('/api/admin/auth',    require('./src/routes/adminAuthRoutes'));
+app.use('/api/admin',         require('./src/routes/admin'));
 
 // Health check
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
