@@ -3,7 +3,9 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const TestResult = require('../models/TestResult');
+const SupportTicket = require('../models/SupportTicket');
 const { logAdminAction } = require('./auditService');
+const { sendSupportReplyEmail } = require('./mailer');
 
 const isProd = process.env.NODE_ENV === 'production';
 const ADMIN_COOKIE_NAME = 'ppp_admin_token';
@@ -125,6 +127,114 @@ async function getDashboardMetrics() {
   return { totalUsers, activeUsers, suspendedUsers, newUsersThisWeek };
 }
 
+async function getAnalyticsSummary() {
+  const now = new Date();
+  const lastSixMonths = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const lastFourteenDays = new Date(Date.now() - 13 * 24 * 60 * 60 * 1000);
+
+  const [
+    totalUsers,
+    testsAttempted,
+    aiInterviewCount,
+    resumeGenerationCount,
+    roadmapCount,
+    monthlyGrowthRaw,
+    dailyActiveRaw,
+    featureUsageRaw,
+  ] = await Promise.all([
+    User.countDocuments(),
+    TestResult.countDocuments(),
+    TestResult.countDocuments({ module: 'ai_interview' }),
+    TestResult.countDocuments({ module: { $in: ['resume', 'resume_builder', 'resume_generator'] } }),
+    TestResult.countDocuments({ module: { $in: ['roadmap', 'roadmap_generator'] } }),
+    User.aggregate([
+      { $match: { createdAt: { $gte: lastSixMonths } } },
+      {
+        $group: {
+          _id: {
+            year: { $year: '$createdAt' },
+            month: { $month: '$createdAt' },
+          },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { '_id.year': 1, '_id.month': 1 } },
+    ]),
+    User.aggregate([
+      {
+        $project: {
+          lastSeenAt: { $ifNull: ['$lastLoginAt', '$lastActiveDate'] },
+        },
+      },
+      { $match: { lastSeenAt: { $gte: lastFourteenDays } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$lastSeenAt' } },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    TestResult.aggregate([
+      { $group: { _id: '$module', count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+  ]);
+
+  const monthlyGrowthMap = new Map(
+    monthlyGrowthRaw.map((entry) => [
+      `${entry._id.year}-${String(entry._id.month).padStart(2, '0')}`,
+      entry.count,
+    ])
+  );
+
+  const monthlyGrowth = Array.from({ length: 6 }).map((_, offset) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (5 - offset), 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    return {
+      label: date.toLocaleString('en-IN', { month: 'short', year: 'numeric' }),
+      count: monthlyGrowthMap.get(key) || 0,
+    };
+  });
+
+  const dailyActiveMap = new Map(dailyActiveRaw.map((entry) => [entry._id, entry.count]));
+  const activeUserTrend = Array.from({ length: 14 }).map((_, offset) => {
+    const date = new Date(Date.now() - (13 - offset) * 24 * 60 * 60 * 1000);
+    const key = date.toISOString().split('T')[0];
+    return {
+      date: key,
+      count: dailyActiveMap.get(key) || 0,
+    };
+  });
+
+  const featureUsage = featureUsageRaw.map((entry) => ({
+    label: String(entry._id || 'unknown')
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (char) => char.toUpperCase()),
+    count: entry.count,
+  }));
+
+  const previousMonthUsers = monthlyGrowth.slice(0, -1).reduce((sum, item) => sum + item.count, 0);
+  const currentMonthUsers = monthlyGrowth[monthlyGrowth.length - 1]?.count || 0;
+
+  return {
+    metrics: {
+      totalUsers,
+      userGrowth: currentMonthUsers,
+      dailyActiveUsers: activeUserTrend[activeUserTrend.length - 1]?.count || 0,
+      resumeGenerationCount,
+      aiInterviewCount,
+      roadmapCount,
+      testsAttempted,
+      featureUsageCount: featureUsage.reduce((sum, item) => sum + item.count, 0),
+      growthDelta: currentMonthUsers - Math.round(previousMonthUsers / Math.max(1, monthlyGrowth.length - 1)),
+    },
+    monthlyGrowth,
+    activeUserTrend,
+    featureUsage,
+  };
+}
+
 async function getRecentActivity(limit = 10) {
   const [signups, tests] = await Promise.all([
     User.find()
@@ -192,6 +302,120 @@ async function getUsersList({ page, limit, search, status }) {
       limit,
     },
   };
+}
+
+async function getSupportTickets({ page, limit, search, status, category }) {
+  const query = {};
+
+  if (search) {
+    query.$or = [
+      { userName: { $regex: search, $options: 'i' } },
+      { userEmail: { $regex: search, $options: 'i' } },
+      { subject: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  if (status) {
+    query.status = status;
+  }
+
+  if (category) {
+    query.category = category;
+  }
+
+  const total = await SupportTicket.countDocuments(query);
+  const tickets = await SupportTicket.find(query)
+    .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .select('userName userEmail category subject status createdAt')
+    .lean();
+
+  return {
+    tickets,
+    pagination: {
+      total,
+      page,
+      pages: Math.max(1, Math.ceil(total / limit)),
+      limit,
+    },
+  };
+}
+
+async function getSupportTicketById(ticketId) {
+  const ticket = await SupportTicket.findById(ticketId).lean();
+  if (!ticket) return null;
+
+  return {
+    _id: ticket._id,
+    userInformation: {
+      name: ticket.userName,
+      email: ticket.userEmail,
+    },
+    requestTitle: ticket.subject,
+    fullMessage: ticket.message,
+    category: ticket.category,
+    createdDate: ticket.createdAt,
+    status: ticket.status,
+    adminNotes: ticket.adminNotes || '',
+    responseHistory: ticket.replies || [],
+  };
+}
+
+async function updateSupportTicket(ticketId, { status, adminNotes }, admin) {
+  const ticket = await SupportTicket.findById(ticketId);
+  if (!ticket) return null;
+
+  ticket.status = status;
+  ticket.adminNotes = adminNotes;
+  ticket.statusHistory.push({
+    status,
+    changedBy: admin.email,
+  });
+  await ticket.save();
+
+  logAdminAction('UPDATE_SUPPORT_TICKET', {
+    adminEmail: admin.email,
+    ticketId,
+    status,
+  });
+
+  return ticket;
+}
+
+async function replyToSupportTicket(ticketId, { message, status }, admin) {
+  const ticket = await SupportTicket.findById(ticketId);
+  if (!ticket) return null;
+
+  await sendSupportReplyEmail({
+    name: ticket.userName,
+    email: ticket.userEmail,
+    requestTitle: ticket.subject,
+    responseMessage: message,
+  });
+
+  ticket.replies.push({
+    message,
+    sentBy: admin.email,
+  });
+
+  if (status) {
+    ticket.status = status;
+    ticket.statusHistory.push({
+      status,
+      changedBy: admin.email,
+    });
+  }
+
+  await ticket.save();
+
+  logAdminAction('REPLY_SUPPORT_TICKET', {
+    adminEmail: admin.email,
+    ticketId,
+    status: ticket.status,
+  });
+
+  return ticket;
 }
 
 function deriveSkills(skillVector = {}) {
@@ -287,16 +511,21 @@ async function saveAdminNotes(userId, notes, admin) {
 
 module.exports = {
   ADMIN_COOKIE_NAME,
+  getAnalyticsSummary,
   clearAdminAuthCookie,
   createAdminToken,
   ensureAdminConfig,
   getAdminTokenFromRequest,
   getDashboardMetrics,
   getRecentActivity,
+  getSupportTicketById,
+  getSupportTickets,
   getUserDetails,
   getUsersList,
+  replyToSupportTicket,
   saveAdminNotes,
   setAdminAuthCookie,
+  updateSupportTicket,
   updateUserStatus,
   validateAdminCredentials,
   verifyAdminToken,

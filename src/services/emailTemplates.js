@@ -154,8 +154,54 @@ function buildPasswordResetEmail({ name, email, resetUrl }) {
   return { subject, text, html, to: email };
 }
 
+function buildSupportReplyEmail({ name, email, requestTitle, responseMessage }) {
+  const firstName = (name || '').split(' ')[0] || 'there';
+  const subject = 'PPP Support Response';
+  const text = [
+    `Hello ${firstName},`,
+    '',
+    'Regarding your request:',
+    requestTitle,
+    '',
+    'We have reviewed your request.',
+    '',
+    'Admin Response:',
+    responseMessage,
+    '',
+    'Thank you for helping improve PPP.',
+    '',
+    'If you have additional questions, feel free to contact us.',
+    '',
+    'Regards,',
+    'PPP Team',
+  ].join('\n');
+
+  const html = makeEmailShell({
+    title: 'Support Response',
+    preheader: 'PPP support has replied to your request.',
+    hero: 'We reviewed your support request.',
+    actionLabel: 'Open PPP',
+    actionUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/login`,
+    accent: '#0f766e',
+    bodyHtml: `
+      <p>Hello ${escapeHtml(firstName)},</p>
+      <p>Regarding your request:</p>
+      <p><strong>${escapeHtml(requestTitle)}</strong></p>
+      <p>We have reviewed your request.</p>
+      <p><strong>Admin Response:</strong></p>
+      <div style="padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);white-space:pre-wrap;">${escapeHtml(responseMessage)}</div>
+      <p style="margin-top:16px;">Thank you for helping improve PPP.</p>
+      <p>If you have additional questions, feel free to contact us.</p>
+    `,
+    footer: 'PPP Team',
+  });
+
+  return { subject, text, html, to: email };
+}
+
 module.exports = {
   buildWelcomeEmail,
   buildPasswordResetEmail,
+  buildSupportReplyEmail,
   escapeHtml,
 };
