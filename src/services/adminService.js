@@ -25,6 +25,11 @@ function getAdminPassword() {
   return (process.env.ADMIN_PASSWORD || '').trim();
 }
 
+function getAdminPasswordFingerprint() {
+  const source = getAdminPasswordHash() || getAdminPassword();
+  return crypto.createHash('sha256').update(source).digest('hex');
+}
+
 function ensureAdminConfig() {
   const email = getAdminEmail();
   const secret = process.env.ADMIN_JWT_SECRET;
@@ -73,7 +78,7 @@ async function validateAdminCredentials(email, password) {
 function createAdminToken(admin) {
   const config = ensureAdminConfig();
   return jwt.sign(
-    { email: admin.email, role: 'admin' },
+    { email: admin.email, role: 'admin', pwd: getAdminPasswordFingerprint() },
     config.secret,
     { expiresIn: config.expiresIn }
   );
@@ -84,7 +89,7 @@ function setAdminAuthCookie(res, token) {
     httpOnly: true,
     sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
-    maxAge: 8 * 60 * 60 * 1000,
+    path: '/',
   });
 }
 
@@ -93,6 +98,7 @@ function clearAdminAuthCookie(res) {
     httpOnly: true,
     sameSite: isProd ? 'none' : 'lax',
     secure: isProd,
+    path: '/',
   });
 }
 
@@ -113,6 +119,11 @@ function verifyAdminToken(token) {
   if (decoded.email?.toLowerCase() !== config.email) {
     const error = new Error('Unauthorized.');
     error.code = 'ADMIN_IDENTITY_MISMATCH';
+    throw error;
+  }
+  if (decoded.pwd !== getAdminPasswordFingerprint()) {
+    const error = new Error('Unauthorized.');
+    error.code = 'ADMIN_PASSWORD_CHANGED';
     throw error;
   }
   return { email: decoded.email, role: decoded.role };

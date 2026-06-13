@@ -59,6 +59,7 @@ exports.session = async (req, res) => {
       },
     });
   } catch {
+    clearAdminAuthCookie(res);
     return res.json({ authenticated: false, admin: null });
   }
 };

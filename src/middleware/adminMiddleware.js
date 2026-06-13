@@ -1,4 +1,5 @@
 const {
+  clearAdminAuthCookie,
   getAdminTokenFromRequest,
   verifyAdminToken,
 } = require('../services/adminService');
@@ -14,6 +15,7 @@ function authenticateAdmin(req, res, next) {
     req.admin = verifyAdminToken(token);
     return next();
   } catch (error) {
+    clearAdminAuthCookie(res);
     return res.status(401).json({ message: 'Unauthorized.' });
   }
 }
