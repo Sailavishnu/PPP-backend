@@ -2,8 +2,10 @@ const {
   clearAdminAuthCookie,
   createAdminToken,
   ensureAdminConfig,
+  getAdminTokenFromRequest,
   setAdminAuthCookie,
   validateAdminCredentials,
+  verifyAdminToken,
 } = require('../services/adminService');
 const { logAdminAction } = require('../services/auditService');
 
@@ -41,10 +43,22 @@ exports.logout = async (req, res) => {
 };
 
 exports.session = async (req, res) => {
-  return res.json({
-    admin: {
-      email: req.admin.email,
-      role: req.admin.role,
-    },
-  });
+  const token = getAdminTokenFromRequest(req);
+
+  if (!token) {
+    return res.json({ authenticated: false, admin: null });
+  }
+
+  try {
+    const admin = verifyAdminToken(token);
+    return res.json({
+      authenticated: true,
+      admin: {
+        email: admin.email,
+        role: admin.role,
+      },
+    });
+  } catch {
+    return res.json({ authenticated: false, admin: null });
+  }
 };
