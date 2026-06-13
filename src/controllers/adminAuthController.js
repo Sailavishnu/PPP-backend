@@ -15,7 +15,7 @@ exports.login = async (req, res) => {
     const admin = await validateAdminCredentials(req.body.email, req.body.password);
 
     if (!admin) {
-      return res.status(401).json({ message: 'Invalid credentials.' });
+      return res.status(401).json({ message: 'Invalid email or pass' });
     }
 
     const token = createAdminToken(admin);

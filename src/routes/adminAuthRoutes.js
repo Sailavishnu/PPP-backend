@@ -6,7 +6,7 @@ const S = require('../schemas/admin');
 router.post('/login', limits.adminLogin, (req, res, next) => {
   const { error, value } = S.login.validate(req.body, { abortEarly: false, stripUnknown: true });
   if (error) {
-    return res.status(401).json({ message: 'Invalid credentials.' });
+    return res.status(401).json({ message: 'Invalid email or pass' });
   }
   req.body = value;
   return next();
