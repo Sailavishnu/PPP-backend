@@ -10,6 +10,10 @@ const originCheck = require('./src/middleware/originCheck');
 
 const app = express();
 
+// Admin and app APIs are session/state driven; avoid cached 304 responses
+// so clients always receive a fresh JSON payload.
+app.disable('etag');
+
 // Trust the loopback proxy (and any future reverse proxy) so rate-limit reads
 // the correct client IP. Without this express-rate-limit emits a validation
 // warning in dev.
@@ -26,6 +30,13 @@ app.use(cookieParser());
 app.use(express.json({ limit: '100kb' }));
 app.use(morgan('dev'));
 app.use(originCheck);
+
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
 
 // Global per-IP ceiling. Per-route limits are stricter where it matters.
 app.use('/api', limits.api);
