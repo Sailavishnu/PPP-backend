@@ -53,6 +53,8 @@ app.use('/api/notifications', require('./src/routes/notifications'));
 app.use('/api/ai',            require('./src/routes/ai'));
 app.use('/api/admin/auth',    require('./src/routes/adminAuthRoutes'));
 app.use('/api/admin',         require('./src/routes/admin'));
+app.use('/api/reviews',       require('./src/routes/reviews'));
+app.use('/api/requests',      require('./src/routes/requests'));
 
 // Health check
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
