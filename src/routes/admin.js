@@ -3,8 +3,6 @@ const ctrl = require('../controllers/adminController');
 const validate = require('../middleware/validate');
 const { authenticateAdmin, authorizeAdmin } = require('../middleware/adminMiddleware');
 const S = require('../schemas/admin');
-const reqCtrl = require('../controllers/requestController');
-const R = require('../schemas/requests');
 
 router.use(authenticateAdmin, authorizeAdmin);
 
@@ -29,9 +27,5 @@ router.put('/settings/notification', validate(S.settingsNotification), ctrl.upda
 router.put('/settings/maintenance', validate(S.settingsMaintenance), ctrl.updateMaintenanceSettings);
 router.post('/settings/reset', ctrl.resetSettings);
 router.get('/history', validate(S.historyQuery, 'query'), ctrl.getHistory);
-
-// User requests (separate from support tickets)
-router.get('/requests', reqCtrl.adminList);
-router.post('/requests/:id/reply', validate(R.reply), reqCtrl.adminReply);
 
 module.exports = router;

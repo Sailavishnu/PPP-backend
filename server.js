@@ -74,14 +74,14 @@ app.use(function jsonErrorHandler(err, req, res, next) {
 });
 
 
-mongoose.connect(process.env.MONGO_URI)
+mongoose.connect(process.env.MONGO_URI, { dbName: 'PPP' })
   .then(async () => {
     console.log('✅ MongoDB connected');
     app.listen(process.env.PORT, () =>
-      console.log(`🚀 Server running on http://localhost:${process.env.PORT}`)
+      console.log('🚀 Server running')
     );
   })
   .catch(err => {
-    console.error('❌ MongoDB connection failed:', err.message);
+    console.error('❌ MongoDB connection failed');
     process.exit(1);
   });
