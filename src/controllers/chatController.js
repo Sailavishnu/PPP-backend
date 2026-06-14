@@ -5,15 +5,11 @@ const User         = require('../models/User');
 const Notification = require('../models/Notification');
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+const UNSEND_WINDOW_MS = 60 * 60 * 1000;
+const MESSAGE_LIMIT = 500;
 
-// Author-only "delete for everyone" window. After this, only "delete for me" works.
-const UNSEND_WINDOW_MS = 60 * 60 * 1000;  // 1 hour
-
-// Public projection for participants attached to a conversation/message.
 const PARTICIPANT_FIELDS = 'name college branch isSenior isVerified company jobRole gradYear bio xp';
 
-// Single aggregation: fetch all conversations visible to me + their unread counts
-// in one round trip, instead of N+1 count queries.
 async function getConversationsWithUnread(userId) {
   return Conversation.aggregate([
     { $match: { participants: userId, hiddenFor: { $ne: userId } } },
@@ -54,7 +50,6 @@ async function getConversationsWithUnread(userId) {
   ]);
 }
 
-// Strip messages the user shouldn't see, and replace body for unsent ones.
 function visibleMessages(messages, userId) {
   return messages
     .filter(m => !(m.deletedFor || []).some(id => String(id) === String(userId)))
@@ -66,7 +61,6 @@ function visibleMessages(messages, userId) {
     });
 }
 
-// ─── GET /api/chat/conversations ─────────────────────────────────────────────
 exports.getConversations = async (req, res) => {
   try {
     const conversations = await getConversationsWithUnread(req.user._id);
@@ -77,8 +71,6 @@ exports.getConversations = async (req, res) => {
   }
 };
 
-// ─── POST /api/chat/conversations/dm ─────────────────────────────────────────
-// Find-or-create a DM with another user. Race-safe via a sorted-pair upsert.
 exports.startDM = async (req, res) => {
   try {
     const { peerId } = req.body;
@@ -95,7 +87,6 @@ exports.startDM = async (req, res) => {
     if (iBlockedThem || theyBlockedMe)
       return res.status(403).json({ message: 'Unable to message this user.' });
 
-    // Sort pair so the same two users always produce the same query no matter who initiates.
     const pair = [req.user._id, peer._id].map(id => id.toString()).sort();
 
     let convo = await Conversation.findOne({
@@ -109,7 +100,6 @@ exports.startDM = async (req, res) => {
       });
     }
 
-    // Unhide if either side had previously hidden it.
     if ((convo.hiddenFor || []).length) {
       await Conversation.updateOne({ _id: convo._id }, { $set: { hiddenFor: [] } });
     }
@@ -126,9 +116,6 @@ exports.startDM = async (req, res) => {
   }
 };
 
-// ─── POST /api/chat/clear-all ───────────────────────────────────────────────
-// "Delete all chats" — hides every conversation from my sidebar (other side
-// keeps full history). Same semantics as the per-conversation hide.
 exports.clearAll = async (req, res) => {
   try {
     const convos = await Conversation.find({ participants: req.user._id }).select('_id');
@@ -151,8 +138,6 @@ exports.clearAll = async (req, res) => {
   }
 };
 
-// ─── DELETE /api/chat/conversations/:id ──────────────────────────────────────
-// "Hide for me" — soft delete. New messages from the other side will un-hide it.
 exports.hideConversation = async (req, res) => {
   try {
     const { id } = req.params;
@@ -164,7 +149,6 @@ exports.hideConversation = async (req, res) => {
       { _id: id },
       { $addToSet: { hiddenFor: req.user._id } },
     );
-    // Also soft-delete all current messages for me so reopening starts fresh.
     await Message.updateMany(
       { conversationId: id },
       { $addToSet: { deletedFor: req.user._id } },
@@ -177,7 +161,6 @@ exports.hideConversation = async (req, res) => {
   }
 };
 
-// ─── GET /api/chat/conversations/:id/messages ────────────────────────────────
 exports.getMessages = async (req, res) => {
   try {
     const { id } = req.params;
@@ -188,7 +171,7 @@ exports.getMessages = async (req, res) => {
     const messages = await Message
       .find({ conversationId: id })
       .sort({ createdAt: 1 })
-      .limit(500)
+      .limit(MESSAGE_LIMIT)
       .lean();
 
     return res.json({ messages: visibleMessages(messages, req.user._id) });
@@ -198,7 +181,6 @@ exports.getMessages = async (req, res) => {
   }
 };
 
-// ─── POST /api/chat/conversations/:id/messages ───────────────────────────────
 exports.sendMessage = async (req, res) => {
   try {
     const { id }   = req.params;
@@ -218,9 +200,15 @@ exports.sendMessage = async (req, res) => {
     });
 
     convo.lastMessageAt = msg.createdAt;
-    // Sending un-hides for everyone — they shouldn't miss a new message.
     if ((convo.hiddenFor || []).length) convo.hiddenFor = [];
     await convo.save();
+
+    const count = await Message.countDocuments({ conversationId: id });
+    if (count > MESSAGE_LIMIT) {
+      const toKeep = await Message.find({ conversationId: id }).sort({ createdAt: -1 }).limit(MESSAGE_LIMIT).select('_id');
+      const keepIds = toKeep.map(m => m._id);
+      await Message.deleteMany({ conversationId: id, _id: { $nin: keepIds } });
+    }
 
     const recipients = convo.participants.filter(p => String(p) !== String(req.user._id));
     if (recipients.length) {
@@ -242,7 +230,6 @@ exports.sendMessage = async (req, res) => {
   }
 };
 
-// ─── DELETE /api/chat/conversations/:id/messages/:msgId?scope=me|everyone ────
 exports.deleteMessage = async (req, res) => {
   try {
     const { id, msgId } = req.params;
@@ -267,7 +254,6 @@ exports.deleteMessage = async (req, res) => {
       return res.json({ ok: true, scope: 'everyone' });
     }
 
-    // 'me' — soft delete for current user only.
     await Message.updateOne({ _id: msgId }, { $addToSet: { deletedFor: req.user._id } });
     return res.json({ ok: true, scope: 'me' });
   } catch (err) {
@@ -276,7 +262,6 @@ exports.deleteMessage = async (req, res) => {
   }
 };
 
-// ─── POST /api/chat/conversations/:id/read ───────────────────────────────────
 exports.markRead = async (req, res) => {
   try {
     const { id } = req.params;
@@ -292,6 +277,41 @@ exports.markRead = async (req, res) => {
     return res.json({ ok: true });
   } catch (err) {
     console.error('markRead error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+exports.exportChat = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidId(id)) return res.status(404).json({ message: 'Conversation not found.' });
+
+    const convo = await Conversation.findOne({ _id: id, participants: req.user._id })
+      .populate('participants', 'name');
+    if (!convo) return res.status(404).json({ message: 'Conversation not found.' });
+
+    const messages = await Message
+      .find({ conversationId: id })
+      .sort({ createdAt: 1 })
+      .populate('authorId', 'name')
+      .lean();
+
+    const visible = visibleMessages(messages, req.user._id);
+
+    let text = `Chat Export\nDownloaded: ${new Date().toISOString()}\n\n`;
+    for (const msg of visible) {
+      if (msg.deleted) {
+        text += `[${new Date(msg.createdAt).toLocaleString()}] ${msg.authorId?.name || 'User'}: <Message deleted>\n`;
+      } else {
+        text += `[${new Date(msg.createdAt).toLocaleString()}] ${msg.authorId?.name || 'User'}: ${msg.body}\n`;
+      }
+    }
+
+    res.setHeader('Content-disposition', `attachment; filename=chat_export_${id}.txt`);
+    res.setHeader('Content-type', 'text/plain');
+    return res.send(text);
+  } catch (err) {
+    console.error('exportChat error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };

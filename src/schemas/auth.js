@@ -78,6 +78,7 @@ exports.updateProfile = Joi.object({
   company: Joi.string().max(80).allow(''),
   jobRole: Joi.string().max(80).allow(''),
   gradYear: Joi.number().integer().min(1980).max(2100),
+  theme:   Joi.string().valid('light', 'dark'),
 }).min(1);
 
 exports.objectIdParam = Joi.object({ id: objectId.required() });

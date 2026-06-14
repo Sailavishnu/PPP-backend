@@ -46,15 +46,14 @@ app.use('/api/auth',          require('./src/routes/auth'));
 app.use('/api/dashboard',     require('./src/routes/dashboard'));
 app.use('/api/results',       require('./src/routes/results'));
 app.use('/api/community',     require('./src/routes/community'));
-app.use('/api/chat',          require('./src/routes/chat'));
-app.use('/api/prefs',         require('./src/routes/prefs'));
+  app.use('/api/chat',          require('./src/routes/chat'));
 app.use('/api/users',         require('./src/routes/users'));
 app.use('/api/notifications', require('./src/routes/notifications'));
 app.use('/api/ai',            require('./src/routes/ai'));
 app.use('/api/admin/auth',    require('./src/routes/adminAuthRoutes'));
 app.use('/api/admin',         require('./src/routes/admin'));
 app.use('/api/reviews',       require('./src/routes/reviews'));
-app.use('/api/requests',      require('./src/routes/requests'));
+app.use('/api/support',       require('./src/routes/support'));
 
 // Health check
 app.get('/api/health', (_, res) => res.json({ status: 'ok' }));
@@ -74,13 +73,10 @@ app.use(function jsonErrorHandler(err, req, res, next) {
   });
 });
 
-// ─── DB + Start ───────────────────────────────────────────────────────────────
-const { ensureSeedChannels } = require('./src/services/channels');
 
 mongoose.connect(process.env.MONGO_URI)
   .then(async () => {
     console.log('✅ MongoDB connected');
-    await ensureSeedChannels();
     app.listen(process.env.PORT, () =>
       console.log(`🚀 Server running on http://localhost:${process.env.PORT}`)
     );

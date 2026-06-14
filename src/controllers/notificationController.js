@@ -7,7 +7,7 @@ exports.list = async (req, res) => {
       .find({ userId: req.user._id })
       .sort({ createdAt: -1 })
       .limit(50);
-    const unread = await Notification.countDocuments({ userId: req.user._id, read: false });
+    const unread = await Notification.countDocuments({ userId: req.user._id });
     return res.json({ items, unread });
   } catch (err) {
     console.error('notifications.list error:', err);
@@ -18,13 +18,9 @@ exports.list = async (req, res) => {
 // ─── POST /api/notifications/:id/read ──────────────────────────────────────
 exports.markRead = async (req, res) => {
   try {
-    const n = await Notification.findOneAndUpdate(
-      { _id: req.params.id, userId: req.user._id },
-      { $set: { read: true } },
-      { new: true },
-    );
+    const n = await Notification.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
     if (!n) return res.status(404).json({ message: 'Notification not found.' });
-    return res.json({ notification: n });
+    return res.json({ ok: true, deletedId: req.params.id });
   } catch (err) {
     console.error('notifications.markRead error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -37,11 +33,8 @@ exports.markByTarget = async (req, res) => {
   try {
     const { targetUrl } = req.body;
     if (!targetUrl) return res.status(400).json({ message: 'targetUrl required.' });
-    const r = await Notification.updateMany(
-      { userId: req.user._id, read: false, targetUrl },
-      { $set: { read: true } },
-    );
-    return res.json({ ok: true, modified: r.modifiedCount });
+    const r = await Notification.deleteMany({ userId: req.user._id, targetUrl });
+    return res.json({ ok: true, deletedCount: r.deletedCount });
   } catch (err) {
     console.error('notifications.markByTarget error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
@@ -51,11 +44,8 @@ exports.markByTarget = async (req, res) => {
 // ─── POST /api/notifications/read-all ──────────────────────────────────────
 exports.markAllRead = async (req, res) => {
   try {
-    await Notification.updateMany(
-      { userId: req.user._id, read: false },
-      { $set: { read: true } },
-    );
-    return res.json({ ok: true });
+    const r = await Notification.deleteMany({ userId: req.user._id });
+    return res.json({ ok: true, deletedCount: r.deletedCount });
   } catch (err) {
     console.error('notifications.markAllRead error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });

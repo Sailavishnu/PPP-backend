@@ -43,6 +43,7 @@ const userSchema = new mongoose.Schema({
   lastActiveDate:        { type: Date },
   streakFreezeAvailable: { type: Number, default: 1 },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  theme: { type: String, enum: ['light', 'dark'], default: 'light' },
 
   // ── Community / mentor flags ──────────────────────────────────────────
   isSenior:     { type: Boolean, default: false },  // self-declared graduate / professional
@@ -95,6 +96,7 @@ userSchema.methods.toPublic = function () {
     streak:             this.streak,
     skillVector:        this.skillVector,
     role:               this.role,
+    theme:              this.theme,
     isSenior:           this.isSenior,
     isVerified:         this.isVerified,
     company:            this.company,

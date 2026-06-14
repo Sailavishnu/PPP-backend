@@ -1,7 +1,6 @@
 const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
-const { syncUserChannels } = require('../services/channels');
 const { sendWelcomeEmail, sendPasswordResetEmail } = require('../services/mailer');
 const { OAuth2Client } = require('google-auth-library');
 
@@ -257,7 +256,7 @@ exports.googleAuth = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
-    const FIELDS = ['name', 'college', 'branch', 'bio', 'company', 'jobRole', 'gradYear'];
+    const FIELDS = ['name', 'college', 'branch', 'bio', 'company', 'jobRole', 'gradYear', 'theme'];
     for (const f of FIELDS) {
       if (req.body[f] !== undefined) user[f] = req.body[f];
     }
@@ -309,7 +308,6 @@ exports.saveOnboarding = async (req, res) => {
 
     user.onboardingComplete = true;
     await user.save();
-    await syncUserChannels(user);
     return res.json({ user: user.toPublic() });
   } catch (err) {
     console.error('saveOnboarding error:', err);

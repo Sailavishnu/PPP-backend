@@ -120,43 +120,8 @@ function buildWeeklyTrend(results) {
 }
 
 function buildWeakTopics(results) {
-  const topicMap = new Map();
-
-  for (const result of results) {
-    for (const attempt of result.attempts || []) {
-      const key = `${result.module}:${attempt.topicId}`;
-      const existing = topicMap.get(key) || {
-        key,
-        module: result.module,
-        topicId: attempt.topicId,
-        label: formatTopicLabel(attempt),
-        attempts: 0,
-        correct: 0,
-        avgTimeSec: 0,
-        lastSeenAt: result.takenAt,
-      };
-
-      existing.attempts += 1;
-      existing.correct += attempt.isCorrect ? 1 : 0;
-      existing.avgTimeSec += attempt.timeTakenSec || 0;
-      existing.lastSeenAt = existing.lastSeenAt > result.takenAt ? existing.lastSeenAt : result.takenAt;
-      topicMap.set(key, existing);
-    }
-  }
-
-  return [...topicMap.values()]
-    .map((topic) => ({
-      ...topic,
-      accuracy: topic.attempts ? round((topic.correct / topic.attempts) * 100) : 0,
-      avgTimeSec: topic.attempts ? round(topic.avgTimeSec / topic.attempts) : 0,
-    }))
-    .filter((topic) => topic.attempts >= 2)
-    .sort((a, b) => {
-      if (a.accuracy !== b.accuracy) return a.accuracy - b.accuracy;
-      if (a.attempts !== b.attempts) return b.attempts - a.attempts;
-      return new Date(b.lastSeenAt) - new Date(a.lastSeenAt);
-    })
-    .slice(0, 5);
+  // attempts have been removed from the schema for space optimization.
+  return [];
 }
 
 function buildRecentActivity(results) {

@@ -17,5 +17,6 @@ router.post  ('/conversations/:id/messages',          limits.write, validate(S.c
 router.delete('/conversations/:id/messages/:msgId',   validate(S.messageIdParams, 'params'), validate(S.deleteMessageQuery, 'query'), ctrl.deleteMessage);
 
 router.post  ('/conversations/:id/read',              validate(S.convoIdParam, 'params'),         ctrl.markRead);
+router.get   ('/conversations/:id/export',            validate(S.convoIdParam, 'params'),         ctrl.exportChat);
 
 module.exports = router;

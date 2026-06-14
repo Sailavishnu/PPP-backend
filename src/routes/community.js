@@ -7,10 +7,10 @@ const S        = require('../schemas/community');
 
 router.use(protect);
 
-router.get ('/posts',              validate(S.listQuery, 'query'),                        ctrl.getPosts);
-router.post('/posts',              limits.write, validate(S.createPost),                  ctrl.createPost);
-router.post('/posts/:id/like',     limits.write, validate(S.idParam, 'params'),           ctrl.toggleLike);
-router.get ('/posts/:id/replies',  validate(S.idParam, 'params'),                         ctrl.getReplies);
-router.post('/posts/:id/replies',  limits.write, validate(S.idParam, 'params'), validate(S.addReply), ctrl.addReply);
+router.get ('/experiences', ctrl.getExperiences);
+router.post('/experiences', limits.write, validate(S.createInterviewExperience), ctrl.createExperience);
+
+router.get ('/tips', ctrl.getTips);
+router.post('/tips', limits.write, validate(S.createQuickTip), ctrl.createTip);
 
 module.exports = router;
