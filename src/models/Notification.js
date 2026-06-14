@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 // Generic in-app notification. `kind` tells the UI how to render and where to route.
 // `targetUrl` is the SPA path to navigate to on click.
 const notificationSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 
   kind: {
     type: String,

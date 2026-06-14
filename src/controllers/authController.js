@@ -256,7 +256,7 @@ exports.googleAuth = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
-    const FIELDS = ['name', 'college', 'branch', 'bio', 'company', 'jobRole', 'gradYear', 'theme'];
+    const FIELDS = ['name', 'college', 'branch', 'targetGradYear', 'bio', 'company', 'jobRole', 'gradYear', 'theme', 'learningLanguage', 'dailyHours'];
     for (const f of FIELDS) {
       if (req.body[f] !== undefined) user[f] = req.body[f];
     }
@@ -267,6 +267,42 @@ exports.updateProfile = async (req, res) => {
     return res.json({ user: user.toPublic() });
   } catch (err) {
     console.error('updateProfile error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── PUT /api/auth/change-password (protected) ────────────────────────────────
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+    if (!user.isGoogleUser && !(await user.comparePassword(currentPassword))) {
+      return res.status(400).json({ message: 'Current password incorrect.' });
+    }
+    user.password = newPassword;
+    await user.save();
+    return res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('changePassword error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── DELETE /api/auth/delete-account (protected) ─────────────────────────────
+exports.deleteAccount = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+    await User.findByIdAndDelete(req.user._id);
+    clearAuthCookie(res);
+    return res.json({ message: 'Account deleted successfully.' });
+  } catch (err) {
+    console.error('deleteAccount error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };

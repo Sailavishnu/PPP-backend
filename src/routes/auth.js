@@ -15,5 +15,7 @@ router.post('/logout',                                                   ctrl.lo
 router.get ('/me',         protect, ctrl.getMe);
 router.put ('/onboarding', protect, validate(S.onboarding),    ctrl.saveOnboarding);
 router.put ('/profile',    protect, validate(S.updateProfile), ctrl.updateProfile);
+router.put ('/change-password', protect, validate(S.changePassword), ctrl.changePassword);
+router.delete('/delete-account', protect, ctrl.deleteAccount);
 
 module.exports = router;

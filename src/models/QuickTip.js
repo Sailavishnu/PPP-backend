@@ -15,5 +15,6 @@ const quickTipSchema = new mongoose.Schema({
 });
 
 quickTipSchema.index({ createdAt: -1 });
+quickTipSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('QuickTip', quickTipSchema);

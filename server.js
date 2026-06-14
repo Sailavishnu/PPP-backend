@@ -20,7 +20,18 @@ app.disable('etag');
 app.set('trust proxy', 1);
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'", "http://localhost:5000", "https://api.groq.com", "https://www.googleapis.com"],
+    },
+  },
+}));
 app.use(cors({
   origin: process.env.CLIENT_URL,
   credentials: true,
@@ -46,7 +57,7 @@ app.use('/api/auth',          require('./src/routes/auth'));
 app.use('/api/dashboard',     require('./src/routes/dashboard'));
 app.use('/api/results',       require('./src/routes/results'));
 app.use('/api/community',     require('./src/routes/community'));
-  app.use('/api/chat',          require('./src/routes/chat'));
+app.use('/api/chat',          require('./src/routes/chat'));
 app.use('/api/users',         require('./src/routes/users'));
 app.use('/api/notifications', require('./src/routes/notifications'));
 app.use('/api/ai',            require('./src/routes/ai'));
@@ -77,6 +88,8 @@ app.use(function jsonErrorHandler(err, req, res, next) {
 mongoose.connect(process.env.MONGO_URI, { dbName: 'PPP' })
   .then(async () => {
     console.log('✅ MongoDB connected');
+    const { verifySMTP } = require('./src/services/email');
+    verifySMTP();
     app.listen(process.env.PORT, () =>
       console.log('🚀 Server running')
     );

@@ -32,6 +32,16 @@ exports.saveResult = async (req, res) => {
     const xpEarned = base + bonus;
     if (xpEarned) award(req.user._id, xpEarned);
 
+    const totalResultsCount = await TestResult.countDocuments({ userId: req.user._id });
+    let newStage = 1;
+    if (totalResultsCount >= 15) newStage = 6;
+    else if (totalResultsCount >= 12) newStage = 5;
+    else if (totalResultsCount >= 8) newStage = 4;
+    else if (totalResultsCount >= 5) newStage = 3;
+    else if (totalResultsCount >= 2) newStage = 2;
+
+    await User.findByIdAndUpdate(req.user._id, { currentStage: newStage });
+
     return res.status(201).json({ result, xpEarned });
   } catch (err) {
     console.error('saveResult error:', err);

@@ -38,4 +38,14 @@ async function sendMail({ to, subject, text, html, replyTo }) {
   return info;
 }
 
-module.exports = { sendMail };
+async function verifySMTP() {
+  try {
+    const transporter = buildTransport();
+    await transporter.verify();
+    console.log('✅ SMTP Transporter verified successfully');
+  } catch (err) {
+    console.warn('⚠️ SMTP Transporter verification warning on startup:', err.message);
+  }
+}
+
+module.exports = { sendMail, verifySMTP };

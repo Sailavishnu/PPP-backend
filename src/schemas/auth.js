@@ -70,15 +70,23 @@ exports.onboarding = Joi.object({
 
 // Profile self-edit (post-onboarding). Only fields a user can change.
 exports.updateProfile = Joi.object({
-  name:    Joi.string().min(2).max(60).trim(),
-  phone:   phone.optional().allow(''),
-  college: Joi.string().max(120).allow(''),
-  branch:  Joi.string().max(60).allow(''),
-  bio:     Joi.string().max(280).allow(''),
-  company: Joi.string().max(80).allow(''),
-  jobRole: Joi.string().max(80).allow(''),
-  gradYear: Joi.number().integer().min(1980).max(2100),
-  theme:   Joi.string().valid('light', 'dark'),
+  name:             Joi.string().min(2).max(60).trim(),
+  phone:            phone.optional().allow(''),
+  college:          Joi.string().max(120).allow(''),
+  branch:           Joi.string().max(60).allow(''),
+  targetGradYear:   Joi.number().integer().min(2000).max(2100),
+  bio:              Joi.string().max(280).allow(''),
+  company:          Joi.string().max(80).allow(''),
+  jobRole:          Joi.string().max(80).allow(''),
+  gradYear:         Joi.number().integer().min(1980).max(2100),
+  theme:            Joi.string().valid('light', 'dark'),
+  learningLanguage: Joi.string().max(40).allow(''),
+  dailyHours:       Joi.number().min(0).max(24),
 }).min(1);
+
+exports.changePassword = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(8).max(128).required(),
+});
 
 exports.objectIdParam = Joi.object({ id: objectId.required() });

@@ -17,5 +17,6 @@ const interviewExperienceSchema = new mongoose.Schema({
 
 interviewExperienceSchema.index({ createdAt: -1 });
 interviewExperienceSchema.index({ company: 1, createdAt: -1 });
+interviewExperienceSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('InterviewExperience', interviewExperienceSchema);
