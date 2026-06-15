@@ -100,3 +100,46 @@ exports.listBlocked = async (req, res) => {
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };
+
+// ─── POST /api/users/roadmap/complete-topic ──────────────────────────────────
+exports.completeRoadmapTopic = async (req, res) => {
+  try {
+    const { topicKey } = req.body;
+    if (!topicKey) return res.status(400).json({ message: 'topicKey is required.' });
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    if (!user.completedRoadmapTopics.includes(topicKey)) {
+      user.completedRoadmapTopics.push(topicKey);
+      await user.save();
+    }
+    
+    return res.json({ user: user.toPublic() });
+  } catch (err) {
+    console.error('users.completeRoadmapTopic error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/users/roadmap/complete-stage ──────────────────────────────────
+exports.completeRoadmapStage = async (req, res) => {
+  try {
+    const { stageId, xpReward } = req.body;
+    
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    // Only increment if they are completing their current stage
+    if (stageId === user.currentStage) {
+      user.currentStage += 1;
+      user.xp += (xpReward || 300);
+      await user.save();
+    }
+
+    return res.json({ user: user.toPublic() });
+  } catch (err) {
+    console.error('users.completeRoadmapStage error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};

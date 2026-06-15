@@ -13,4 +13,7 @@ router.get ('/:id',           validate(S.idParam, 'params'),   ctrl.getOne);
 router.post('/:id/block',     validate(S.idParam, 'params'),   ctrl.block);
 router.post('/:id/unblock',   validate(S.idParam, 'params'),   ctrl.unblock);
 
+router.post('/roadmap/complete-topic', ctrl.completeRoadmapTopic);
+router.post('/roadmap/complete-stage', ctrl.completeRoadmapStage);
+
 module.exports = router;
