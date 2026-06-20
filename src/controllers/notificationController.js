@@ -1,17 +1,22 @@
 const Notification = require('../models/Notification');
 
 // ─── GET /api/notifications ─────────────────────────────────────────────────
+// Notifications use a delete-on-read pattern — every notification in the DB is
+// unread by definition. The `unread` count therefore equals the total count.
 exports.list = async (req, res) => {
   try {
     const items = await Notification
       .find({ userId: req.user._id })
       .sort({ createdAt: -1 })
       .limit(50);
-    const unread = await Notification.countDocuments({ userId: req.user._id });
+    // All stored notifications are unread (they are deleted when read).
+    // Use items.length so we never count more than the 50 we just fetched —
+    // avoids a second round-trip and is accurate for the badge display.
+    const unread = items.length;
     return res.json({ items, unread });
   } catch (err) {
     console.error('notifications.list error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
+    return res.status(500).json({ message: 'Server error.' });
   }
 };
 

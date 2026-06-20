@@ -125,7 +125,7 @@ exports.completeRoadmapTopic = async (req, res) => {
 // ─── POST /api/users/roadmap/complete-stage ──────────────────────────────────
 exports.completeRoadmapStage = async (req, res) => {
   try {
-    const { stageId, xpReward } = req.body;
+    const { stageId } = req.body;
     
     const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ message: 'User not found.' });
@@ -133,7 +133,7 @@ exports.completeRoadmapStage = async (req, res) => {
     // Only increment if they are completing their current stage
     if (stageId === user.currentStage) {
       user.currentStage += 1;
-      user.xp += (xpReward || 300);
+      user.xp += 300;
       await user.save();
     }
 
