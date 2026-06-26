@@ -100,7 +100,7 @@ exports.googleAuth = async (req, res) => {
 
     const token = generateToken(user._id);
     setAuthCookie(res, token);
-    sendWelcomeEmail(user).catch(err =>
+    await sendWelcomeEmail(user).catch(err =>
       console.warn('welcome email failed:', err.message)
     );
     return res.status(201).json({ user: user.toPublic(), needsProfile: true });

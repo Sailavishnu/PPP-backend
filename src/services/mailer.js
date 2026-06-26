@@ -3,7 +3,7 @@ const { buildWelcomeEmail, buildPasswordResetEmail, buildSupportReplyEmail, buil
 
 async function sendWelcomeEmail(user) {
   if (!user?.email) return;
-  const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/login`;
+  const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}`;
   const payload = buildWelcomeEmail({
     name: user.name,
     email: user.email,
@@ -12,15 +12,7 @@ async function sendWelcomeEmail(user) {
   await sendMail(payload);
 }
 
-async function sendPasswordResetEmail(user, resetUrl) {
-  if (!user?.email || !resetUrl) return;
-  const payload = buildPasswordResetEmail({
-    name: user.name,
-    email: user.email,
-    resetUrl,
-  });
-  await sendMail(payload);
-}
+
 
 async function sendSupportReplyEmail({ name, email, requestTitle, responseMessage }) {
   if (!email || !requestTitle || !responseMessage) return;
@@ -47,11 +39,9 @@ async function sendPlatformNotificationEmail({ to, title, subject, message, plat
 
 module.exports = {
   sendWelcomeEmail,
-  sendPasswordResetEmail,
   sendSupportReplyEmail,
   sendPlatformNotificationEmail,
   buildWelcomeEmail,
-  buildPasswordResetEmail,
   buildSupportReplyEmail,
   buildPlatformNotificationEmail,
 };
