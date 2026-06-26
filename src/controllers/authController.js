@@ -1,7 +1,7 @@
 const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
-const { sendWelcomeEmail, sendPasswordResetEmail } = require('../services/mailer');
+const { sendWelcomeEmail } = require('../services/mailer');
 const { OAuth2Client } = require('google-auth-library');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -10,7 +10,6 @@ const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN });
 
 const isProd = process.env.NODE_ENV === 'production';
-const skipEmailVerify = process.env.SKIP_EMAIL_VERIFY === 'true' || !isProd;
 const appUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 
 function setAuthCookie(res, token) {
@@ -30,144 +29,9 @@ function clearAuthCookie(res) {
   });
 }
 
-// ─── POST /api/auth/signup ────────────────────────────────────────────────────
-exports.signup = async (req, res) => {
-  try {
-    const { name, email, phone, password, college, branch, currentYear, targetGradYear } = req.body;
-
-    if (!name || !email || !password)
-      return res.status(400).json({ message: 'Name, email and password are required.' });
-
-    if (await User.findOne({ email }))
-      return res.status(400).json({ message: 'Email already registered. Try logging in.' });
-
-    // Normalize phone to bare 10 digits.
-    const cleanPhone = phone ? phone.replace(/\D/g, '').slice(-10) : undefined;
-
-    // Skip email verification for local dev — mark verified immediately
-    const user = await User.create({
-      name, email, phone: cleanPhone, password,
-      college, branch, currentYear, targetGradYear,
-      isEmailVerified: skipEmailVerify,
-    });
-
-    if (!skipEmailVerify) {
-      user.emailVerifyToken = crypto.randomBytes(24).toString('hex');
-      user.emailVerifyExpires = Date.now() + 24 * 60 * 60 * 1000;
-      await user.save({ validateBeforeSave: false });
-      sendWelcomeEmail(user).catch(err =>
-        console.warn('welcome email failed:', err.message)
-      );
-      return res.status(201).json({ message: 'Please verify your email to continue.' });
-    }
-
-    const token = generateToken(user._id);
-    setAuthCookie(res, token);
-    sendWelcomeEmail(user).catch(err =>
-      console.warn('welcome email failed:', err.message)
-    );
-    return res.status(201).json({ user: user.toPublic() });
-  } catch (err) {
-    console.error('signup error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
-  }
-};
-
-// ─── POST /api/auth/login ─────────────────────────────────────────────────────
-exports.login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password)
-      return res.status(400).json({ message: 'Email and password are required.' });
-
-    // Must explicitly select password (it is select:false in schema)
-    const user = await User.findOne({ email }).select('+password');
-    if (!user || !(await user.comparePassword(password)))
-      return res.status(401).json({ message: 'Email or password incorrect.' });
-
-    if (!user.isEmailVerified)
-      return res.status(403).json({
-        message: 'Please verify your email first.',
-        code: 'UNVERIFIED',
-      });
-
-    if (user.accountStatus === 'suspended') {
-      return res.status(403).json({ message: 'Your account is suspended.' });
-    }
-
-    user.lastLoginAt = new Date();
-    await user.save({ validateBeforeSave: false });
-
-    const token = generateToken(user._id);
-    setAuthCookie(res, token);
-    return res.json({ user: user.toPublic() });
-  } catch (err) {
-    console.error('login error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
-  }
-};
-
 // ─── GET /api/auth/me (protected) ────────────────────────────────────────────
 exports.getMe = async (req, res) => {
   return res.json({ user: req.user.toPublic() });
-};
-
-// ─── POST /api/auth/forgot-password ──────────────────────────────────────────
-exports.forgotPassword = async (req, res) => {
-  try {
-    const user = await User.findOne({ email: req.body.email });
-    // Don't reveal whether email exists
-    if (!user)
-      return res.json({ message: 'If that email is registered, a reset link has been sent.' });
-
-    const rawToken    = crypto.randomBytes(32).toString('hex');
-    const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
-
-    user.passwordResetToken   = hashedToken;
-    user.passwordResetExpires = Date.now() + 60 * 60 * 1000; // 1 hour
-    await user.save({ validateBeforeSave: false });
-
-    const resetUrl = `${appUrl}/reset-password/${rawToken}`;
-    await sendPasswordResetEmail(user, resetUrl);
-    console.log(`📨 Password reset email queued for ${user.email}`);
-
-    return res.json({ message: 'If that email is registered, a reset link has been sent.' });
-  } catch (err) {
-    console.error('forgotPassword error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
-  }
-};
-
-// ─── POST /api/auth/reset-password/:token ────────────────────────────────────
-exports.resetPassword = async (req, res) => {
-  try {
-    const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
-    const user = await User.findOne({
-      passwordResetToken:   hashedToken,
-      passwordResetExpires: { $gt: Date.now() },
-    }).select('+password');
-
-    if (!user)
-      return res.status(400).json({ message: 'Reset link expired or invalid.' });
-
-    const { password } = req.body;
-    if (!password || password.length < 8)
-      return res.status(400).json({ message: 'Password must be at least 8 characters.' });
-
-    user.password             = password;  // pre-save hook hashes it
-    user.passwordResetToken   = undefined;
-    user.passwordResetExpires = undefined;
-    user.lastLoginAt          = new Date();
-    await user.save();
-
-    const token = generateToken(user._id);
-    setAuthCookie(res, token);
-    return res.json({ message: 'Password reset successful.', user: user.toPublic() });
-  } catch (err) {
-    console.error('resetPassword error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
-  }
 };
 
 // ─── POST /api/auth/google ────────────────────────────────────────────────────
@@ -210,19 +74,13 @@ exports.googleAuth = async (req, res) => {
     let user = await User.findOne({ email });
 
     if (user) {
-      // Email exists but registered with password — block mixing auth methods
-      if (!user.isGoogleUser)
-        return res.status(400).json({
-          message: 'This email is registered with password. Please log in with email & password.',
-          code: 'USE_PASSWORD',
-        });
-
-      // Existing Google user — direct login
       if (user.accountStatus === 'suspended') {
         return res.status(403).json({ message: 'Your account is suspended.' });
       }
 
       user.lastLoginAt = new Date();
+      user.isGoogleUser = true; // Always set to true as requested
+      if (!user.googleId) user.googleId = googleId;
       await user.save({ validateBeforeSave: false });
 
       const token = generateToken(user._id);
@@ -267,26 +125,6 @@ exports.updateProfile = async (req, res) => {
     return res.json({ user: user.toPublic() });
   } catch (err) {
     console.error('updateProfile error:', err);
-    return res.status(500).json({ message: 'Server error.', error: err.message });
-  }
-};
-
-// ─── PUT /api/auth/change-password (protected) ────────────────────────────────
-exports.changePassword = async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    const user = await User.findById(req.user._id).select('+password');
-    if (!user) {
-      return res.status(404).json({ message: 'User not found.' });
-    }
-    if (!user.isGoogleUser && !(await user.comparePassword(currentPassword))) {
-      return res.status(400).json({ message: 'Current password incorrect.' });
-    }
-    user.password = newPassword;
-    await user.save();
-    return res.json({ message: 'Password updated successfully.' });
-  } catch (err) {
-    console.error('changePassword error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };

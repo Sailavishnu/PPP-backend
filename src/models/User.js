@@ -5,9 +5,8 @@ const userSchema = new mongoose.Schema({
   name:            { type: String, required: true, trim: true },
   email:           { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone:           { type: String, trim: true, sparse: true },   // 10-digit, optional, used for notifications
-  password:        { type: String, minlength: 8, select: false },  // optional for Google users
   googleId:        { type: String, select: false },
-  isGoogleUser:    { type: Boolean, default: false },
+  isGoogleUser:    { type: Boolean, default: true },
   college:         { type: String, trim: true },
   branch:          { type: String },
   currentYear:     { type: String },          // '1st','2nd','3rd','Final'
@@ -20,10 +19,6 @@ const userSchema = new mongoose.Schema({
 
   // Auth state
   isEmailVerified:      { type: Boolean, default: false },
-  emailVerifyToken:     { type: String, select: false },
-  emailVerifyExpires:   { type: Date,   select: false },
-  passwordResetToken:   { type: String, select: false },
-  passwordResetExpires: { type: Date,   select: false },
   accountStatus:        { type: String, enum: ['active', 'suspended'], default: 'active' },
   adminNotes:           { type: String, default: '', maxlength: 2000 },
   lastLoginAt:          { type: Date },
@@ -61,16 +56,6 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ isSenior: 1, xp: -1 });
 userSchema.index({ company: 1 });
-
-// Hash password before save — only when modified and present
-userSchema.pre('save', async function () {
-  if (!this.isModified('password') || !this.password) return;
-  this.password = await bcrypt.hash(this.password, 12);
-});
-
-userSchema.methods.comparePassword = async function (candidate) {
-  return bcrypt.compare(candidate, this.password);
-};
 
 // Safe public projection (no password, no tokens)
 userSchema.methods.toPublic = function () {

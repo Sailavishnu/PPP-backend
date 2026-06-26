@@ -14,34 +14,10 @@ const phone = Joi.string()
     return digits;
   });
 
-exports.signup = Joi.object({
-  name:           Joi.string().min(2).max(60).trim().required(),
-  email:          Joi.string().email().lowercase().trim().max(160).required(),
-  phone:          phone.optional(),
-  password:       Joi.string().min(8).max(128).required(),
-  college:        Joi.string().max(120).allow(''),
-  branch:         Joi.string().max(60).allow(''),
-  currentYear:    Joi.string().valid('1st', '2nd', '3rd', 'Final').allow(''),
-  targetGradYear: Joi.number().integer().min(2000).max(2100),
-});
-
-exports.login = Joi.object({
-  email:    Joi.string().email().lowercase().trim().required(),
-  password: Joi.string().required(),
-});
-
 exports.googleAuth = Joi.object({
   credential:   Joi.string(),
   access_token: Joi.string(),
 }).or('credential', 'access_token');
-
-exports.forgotPassword = Joi.object({
-  email: Joi.string().email().lowercase().trim().required(),
-});
-
-exports.resetPassword = Joi.object({
-  password: Joi.string().min(8).max(128).required(),
-});
 
 exports.onboarding = Joi.object({
   // Profile completion
@@ -83,10 +59,5 @@ exports.updateProfile = Joi.object({
   learningLanguage: Joi.string().max(40).allow(''),
   dailyHours:       Joi.number().min(0).max(24),
 }).min(1);
-
-exports.changePassword = Joi.object({
-  currentPassword: Joi.string().required(),
-  newPassword: Joi.string().min(8).max(128).required(),
-});
 
 exports.objectIdParam = Joi.object({ id: objectId.required() });
