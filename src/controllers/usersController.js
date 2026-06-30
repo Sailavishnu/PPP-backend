@@ -25,7 +25,12 @@ exports.list = async (req, res) => {
         : { $ne: req.user._id, $nin: ids };
     }
 
-    const users = await User.find(filter).sort({ isSenior: -1, xp: -1 }).limit(200);
+    let sortOption = { isSenior: -1, xp: -1 };
+    if (req.query.sort === 'xp') {
+      sortOption = { xp: -1 };
+    }
+
+    const users = await User.find(filter).sort(sortOption).limit(200);
     return res.json({ users: users.map(u => u.toCard()) });
   } catch (err) {
     console.error('users.list error:', err);

@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const InterviewExperience = require('../models/InterviewExperience');
 const QuickTip = require('../models/QuickTip');
+const User = require('../models/User');
+const Notification = require('../models/Notification');
 const { XP, award } = require('../services/xp');
 
 exports.getExperiences = async (req, res) => {
@@ -21,6 +23,31 @@ exports.createExperience = async (req, res) => {
       company, role, experienceText, tags
     });
     award(req.user._id, XP.post_create || 10);
+
+    // Notify other users
+    const otherUsers = await User.find({ _id: { $ne: req.user._id } }).select('_id').lean();
+    if (otherUsers.length > 0) {
+      try {
+        const notifs = await Notification.insertMany(otherUsers.map(u => ({
+          userId: u._id,
+          kind: 'system',
+          fromUserId: req.user._id,
+          title: 'New Interview Experience',
+          body: `${req.user.name || 'Someone'} posted a new interview experience for ${company}.`,
+          targetUrl: '/app/community',
+        })));
+        
+        const socketIO = require('../services/socket').getIO();
+        if (socketIO) {
+          notifs.forEach(n => {
+            socketIO.to(`user:${n.userId}`).emit('notification:new', n);
+          });
+        }
+      } catch (err) {
+        console.warn('Community experience notification failed', err.message);
+      }
+    }
+
     return res.status(201).json({ experience: exp });
   } catch (err) {
     console.error('createExperience error:', err);
@@ -46,6 +73,31 @@ exports.createTip = async (req, res) => {
       title, tipContent, category
     });
     award(req.user._id, XP.post_create || 10);
+
+    // Notify other users
+    const otherUsers = await User.find({ _id: { $ne: req.user._id } }).select('_id').lean();
+    if (otherUsers.length > 0) {
+      try {
+        const notifs = await Notification.insertMany(otherUsers.map(u => ({
+          userId: u._id,
+          kind: 'system',
+          fromUserId: req.user._id,
+          title: 'New Community Tip',
+          body: `${req.user.name || 'Someone'} shared a new tip: ${title}`,
+          targetUrl: '/app/community',
+        })));
+
+        const socketIO = require('../services/socket').getIO();
+        if (socketIO) {
+          notifs.forEach(n => {
+            socketIO.to(`user:${n.userId}`).emit('notification:new', n);
+          });
+        }
+      } catch (err) {
+        console.warn('Community tip notification failed', err.message);
+      }
+    }
+
     return res.status(201).json({ tip });
   } catch (err) {
     console.error('createTip error:', err);

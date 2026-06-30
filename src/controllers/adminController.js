@@ -13,7 +13,6 @@ const {
   listNotifications,
   resetAdminSettings,
   replyToSupportTicket,
-  saveAdminNotes,
   updateAdminSettings,
   updateSupportTicket,
   updateUserStatus,

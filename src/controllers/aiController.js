@@ -129,7 +129,7 @@ exports.answerInterview = async (req, res) => {
 exports.analyzeResume = async (req, res) => {
   try {
     const { resumeText, ruleScore } = req.body;
-    const prompt = `You are a strict ATS and resume expert. Analyze this resume and respond ONLY with valid JSON - no markdown, no text outside JSON.
+    const prompt = `You are a strict ATS and resume expert. Analyze this resume and respond ONLY with valid JSON - no markdown, no backticks, no text outside JSON.
 
 Resume text:
 """
@@ -156,10 +156,11 @@ Rules for scoring:
 - 40-59: Average, several issues
 - Below 40: Needs major rework
 
-Pick up to 3 weak bullets from the actual resume text. If bullets are already strong, return fewer.`;
+Pick up to 3 weak bullets from the actual resume text. If bullets are already strong, return fewer.
+CRITICAL: Reply ONLY with valid JSON. No markdown fences. No text outside the JSON object.`;
 
     const content = await callGroq([
-      { role: 'system', content: 'You are a strict resume and ATS expert. Reply only with valid JSON.' },
+      { role: 'system', content: 'You are a strict resume and ATS expert. Reply ONLY with valid JSON. NO MARKDOWN formatting. NO backticks.' },
       { role: 'user', content: prompt },
     ], { temperature: 0.3, max_tokens: 1200 });
 
@@ -174,7 +175,7 @@ Pick up to 3 weak bullets from the actual resume text. If bullets are already st
 exports.analyzeJdMatch = async (req, res) => {
   try {
     const { resumeText, jobDescription } = req.body;
-    const prompt = `You are an ATS system and career coach. Compare this resume against the job description and respond ONLY with valid JSON.
+    const prompt = `You are an ATS system and career coach. Compare this resume against the job description and respond ONLY with valid JSON. NO MARKDOWN formatting, NO backticks.
 
 Resume:
 """
@@ -193,10 +194,12 @@ Respond with exactly this JSON:
   "matchedKeywords": ["<keyword found in both>"],
   "missingKeywords": ["<important JD keyword missing from resume>"],
   "suggestions": ["<specific change to better match this JD>", "<suggestion 2>", "<suggestion 3>"]
-}`;
+}
+
+CRITICAL: Reply ONLY with valid JSON. No markdown fences. No text outside the JSON object.`;
 
     const content = await callGroq([
-      { role: 'system', content: 'You are an ATS and career coach. Reply only with valid JSON.' },
+      { role: 'system', content: 'You are an ATS and career coach. Reply ONLY with valid JSON. NO MARKDOWN formatting. NO backticks.' },
       { role: 'user', content: prompt },
     ], { temperature: 0.3, max_tokens: 800 });
 
@@ -214,15 +217,17 @@ exports.rewriteResume = async (req, res) => {
     const improvements = aiResult?.improvements?.join('\n- ') || '';
     const missingKw = aiResult?.missingKeywords?.join(', ') || '';
 
-    const prompt = `You are an expert resume writer. Rewrite the resume below applying ALL these improvements:
+    const prompt = `You are a highly experienced senior HR professional and expert resume writer. Rewrite the resume below applying ALL these improvements:
 - Fix all weak bullet points: start with strong action verbs and include numbers/metrics where possible
 - Remove all personal pronouns (I, me, my, we, our)
 - Add these missing keywords naturally where relevant: ${missingKw}
-- Apply these specific improvements:
+- Address all identified red flags and apply these specific improvements:
 - ${improvements}
 - Every bullet must follow: Action Verb + Task + Result/Impact (with numbers if possible)
 - Keep all real information - do NOT invent fake companies, degrees, or dates
 - Preserve the original structure: same sections in same order
+- Produce a professional, ATS-friendly resume.
+- CRITICAL: Keep the final resume within one page. Be concise and impactful.
 
 Return the rewritten resume as plain text only. Keep section headings in ALL CAPS. Use bullet points starting with •.
 
@@ -232,7 +237,7 @@ ${resumeText.slice(0, 3000)}
 """`;
 
     const content = await callGroq([
-      { role: 'system', content: 'You are an expert resume writer. Return only the rewritten resume text, no commentary.' },
+      { role: 'system', content: 'You are a highly experienced senior HR professional. Return only the rewritten resume text, no commentary.' },
       { role: 'user', content: prompt },
     ], { temperature: 0.4, max_tokens: 2000 });
 

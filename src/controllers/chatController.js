@@ -211,16 +211,40 @@ exports.sendMessage = async (req, res) => {
     }
 
     const recipients = convo.participants.filter(p => String(p) !== String(req.user._id));
+    let notifications = [];
     if (recipients.length) {
       const preview = body.length > 80 ? body.slice(0, 77) + '…' : body;
-      Notification.insertMany(recipients.map(uid => ({
-        userId:     uid,
-        kind:       'message',
-        fromUserId: req.user._id,
-        title:      `${req.user.name} messaged you`,
-        body:       preview,
-        targetUrl:  `/app/messages?chat=${id}`,
-      }))).catch(err => console.warn('notification insert failed', err.message));
+      try {
+        notifications = await Notification.insertMany(recipients.map(uid => ({
+          userId:     uid,
+          kind:       'message',
+          fromUserId: req.user._id,
+          title:      `${req.user.name} messaged you`,
+          body:       preview,
+          targetUrl:  `/app/messages?chat=${id}`,
+        })));
+      } catch (err) {
+        console.warn('notification insert failed', err.message);
+      }
+    }
+
+    const socketIO = require('../services/socket').getIO();
+    if (socketIO) {
+      // Emit message to the convo room
+      socketIO.to(`convo:${id}`).emit('chat:message', msg);
+      
+      // Also emit to individual user rooms to update their lists / badges in real-time
+      convo.participants.forEach(uid => {
+        socketIO.to(`user:${uid}`).emit('chat:message_received', {
+          message: msg,
+          conversationId: id
+        });
+      });
+
+      // Emit new notification objects to recipients
+      notifications.forEach(n => {
+        socketIO.to(`user:${n.userId}`).emit('notification:new', n);
+      });
     }
 
     return res.status(201).json({ message: msg });

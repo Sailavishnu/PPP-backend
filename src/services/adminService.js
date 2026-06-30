@@ -7,6 +7,7 @@ const SupportTicket = require('../models/SupportTicket');
 const AdminNotification = require('../models/AdminNotification');
 const AdminSetting = require('../models/AdminSetting');
 const AdminHistory = require('../models/AdminHistory');
+const Notification = require('../models/Notification');
 const { logAdminAction } = require('./auditService');
 const { sendSupportReplyEmail, sendPlatformNotificationEmail } = require('./mailer');
 
@@ -681,6 +682,24 @@ async function replyToSupportTicket(ticketId, { message, status }, admin) {
   }
 
   await ticket.save();
+
+  // Notify user
+  try {
+    const notif = await Notification.create({
+      userId: ticket.userId,
+      kind: 'reply',
+      title: 'Admin Replied to Support Ticket',
+      body: 'Admin has replied. Please check your email.',
+      targetUrl: '/app/settings?tab=support',
+    });
+
+    const socketIO = require('./socket').getIO();
+    if (socketIO) {
+      socketIO.to(`user:${ticket.userId}`).emit('notification:new', notif);
+    }
+  } catch (err) {
+    console.warn('notification insert failed', err.message);
+  }
 
   logAdminAction('REPLY_SUPPORT_TICKET', {
     adminEmail: admin.email,

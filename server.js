@@ -8,7 +8,13 @@ const cookieParser = require('cookie-parser');
 const limits   = require('./src/middleware/rateLimit');
 const originCheck = require('./src/middleware/originCheck');
 
+const http     = require('http');
+const { initSocket } = require('./src/services/socket');
+
 const app = express();
+
+const server = http.createServer(app);
+initSocket(server);
 
 // Admin and app APIs are session/state driven; avoid cached 304 responses
 // so clients always receive a fresh JSON payload.
@@ -90,8 +96,8 @@ mongoose.connect(process.env.MONGO_URI, { dbName: 'PPP' })
     console.log('✅ MongoDB connected');
     const { verifySMTP } = require('./src/services/email');
     verifySMTP();
-    app.listen(process.env.PORT, () =>
-      console.log('🚀 Server running')
+    server.listen(process.env.PORT, () =>
+      console.log('🚀 Server running with Socket.io')
     );
   })
   .catch(err => {
