@@ -194,3 +194,180 @@ exports.logout = async (_req, res) => {
   clearAuthCookie(res);
   return res.json({ ok: true });
 };
+
+// ─── POST /api/auth/register ─────────────────────────────────────────────────
+// TODO: Enable email verification after domain setup (currently auto-verified)
+exports.register = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'Email already registered.' });
+    }
+
+    const user = await User.create({
+      name,
+      email,
+      password,
+      isGoogleUser: false,
+      isEmailVerified: true, // Auto-verify until domain is set up
+      onboardingComplete: false,
+    });
+
+    return res.status(201).json({
+      message: 'Registration successful! You can now log in.',
+      email: user.email,
+    });
+  } catch (err) {
+    console.error('register error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/auth/login ────────────────────────────────────────────────────
+exports.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const user = await User.findOne({ email }).select('+password');
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
+    }
+
+    if (user.isGoogleUser && !user.password) {
+      return res.status(400).json({ 
+        message: 'This account uses Google Sign-In. Please use "Continue with Google" button.',
+        isGoogleUser: true 
+      });
+    }
+
+    const isMatch = await user.comparePassword(password);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
+    }
+
+    if (user.accountStatus === 'suspended') {
+      return res.status(403).json({ message: 'Your account is suspended.' });
+    }
+
+    user.lastLoginAt = new Date();
+    await user.save({ validateBeforeSave: false });
+
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
+
+    return res.json({ user: user.toPublic() });
+  } catch (err) {
+    console.error('login error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/auth/verify-email ─────────────────────────────────────────────
+// TODO: Re-enable when domain is set up
+exports.verifyEmail = async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ 
+        message: 'Invalid or expired verification token.',
+      });
+    }
+
+    user.isEmailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save({ validateBeforeSave: false });
+
+    await sendWelcomeEmail(user).catch(err =>
+      console.warn('welcome email failed:', err.message)
+    );
+
+    const authToken = generateToken(user._id);
+    setAuthCookie(res, authToken);
+
+    return res.json({ 
+      message: 'Email verified successfully!',
+      user: user.toPublic(),
+    });
+  } catch (err) {
+    console.error('verifyEmail error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/auth/forgot-password ──────────────────────────────────────────
+// TODO: Enable email sending after domain setup
+exports.forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.json({ message: 'If that email is registered, you will receive a password reset OTP.' });
+    }
+
+    if (user.isGoogleUser && !user.password) {
+      return res.status(400).json({ 
+        message: 'This account uses Google Sign-In and has no password.',
+      });
+    }
+
+    const otp = user.createPasswordResetOTP();
+    await user.save({ validateBeforeSave: false });
+
+    // TODO: Send OTP email when domain is ready
+    console.log('[FORGOT PASSWORD] OTP generated for', email, '- OTP:', otp);
+
+    return res.json({ 
+      message: 'Password reset OTP generated. (Email sending disabled until domain setup)',
+      email: user.email,
+      otp, // Remove this in production
+    });
+  } catch (err) {
+    console.error('forgotPassword error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/auth/reset-password ───────────────────────────────────────────
+exports.resetPassword = async (req, res) => {
+  try {
+    const { email, otp, newPassword } = req.body;
+
+    const hashedOTP = crypto.createHash('sha256').update(otp).digest('hex');
+
+    const user = await User.findOne({
+      email,
+      passwordResetOTP: hashedOTP,
+      passwordResetExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ 
+        message: 'Invalid or expired OTP.',
+      });
+    }
+
+    user.password = newPassword;
+    user.passwordResetOTP = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    return res.json({ 
+      message: 'Password reset successful! You can now log in.',
+    });
+  } catch (err) {
+    console.error('resetPassword error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};

@@ -1,12 +1,22 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const userSchema = new mongoose.Schema({
   name:            { type: String, required: true, trim: true },
   email:           { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone:           { type: String, trim: true, sparse: true },   // 10-digit, optional, used for notifications
+  
+  // OAuth fields
   googleId:        { type: String, select: false },
-  isGoogleUser:    { type: Boolean, default: true },
+  isGoogleUser:    { type: Boolean, default: false },
+  
+  // Email/Password auth fields
+  password:        { type: String, select: false },
+  emailVerificationToken:   { type: String, select: false },
+  emailVerificationExpires: { type: Date, select: false },
+  passwordResetOTP:         { type: String, select: false },
+  passwordResetExpires:     { type: Date, select: false },
   college:         { type: String, trim: true },
   branch:          { type: String },
   currentYear:     { type: String },          // '1st','2nd','3rd','Final'
@@ -56,6 +66,34 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ isSenior: 1, xp: -1 });
 userSchema.index({ company: 1 });
+
+// Hash password before saving (only if modified)
+userSchema.pre('save', async function () {
+  if (!this.isModified('password') || !this.password) return;
+  this.password = await bcrypt.hash(this.password, 12);
+});
+
+// Compare password for login
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+// Generate email verification token (not used with auto-verify, but kept for future)
+userSchema.methods.createEmailVerificationToken = function () {
+  const token = crypto.randomBytes(32).toString('hex');
+  this.emailVerificationToken = crypto.createHash('sha256').update(token).digest('hex');
+  this.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+  return token;
+};
+
+// Generate 6-digit OTP for password reset
+userSchema.methods.createPasswordResetOTP = function () {
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  this.passwordResetOTP = crypto.createHash('sha256').update(otp).digest('hex');
+  this.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+  return otp;
+};
 
 // Safe public projection (no password, no tokens)
 userSchema.methods.toPublic = function () {

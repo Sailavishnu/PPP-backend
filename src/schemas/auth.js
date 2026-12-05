@@ -33,10 +33,57 @@ const safeString = (max = 120) =>
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
+// ── Google OAuth ──────────────────────────────────────────────────────────────
 exports.googleAuth = Joi.object({
   credential:   Joi.string().max(4096),
   access_token: Joi.string().max(4096),
 }).or('credential', 'access_token');
+
+// ── Email/Password Registration ──────────────────────────────────────────────
+exports.register = Joi.object({
+  name:     safeString(60).min(2).required(),
+  email:    Joi.string().email().max(254).lowercase().required(),
+  password: Joi.string()
+    .min(8)
+    .max(128)
+    .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+      'string.min': 'Password must be at least 8 characters long',
+    }),
+});
+
+// ── Email/Password Login ─────────────────────────────────────────────────────
+exports.login = Joi.object({
+  email:    Joi.string().email().max(254).lowercase().required(),
+  password: Joi.string().min(8).max(128).required(),
+});
+
+// ── Verify Email Token ───────────────────────────────────────────────────────
+exports.verifyEmail = Joi.object({
+  token: Joi.string().length(64).hex().required(),
+});
+
+// ── Forgot Password (Request OTP) ────────────────────────────────────────────
+exports.forgotPassword = Joi.object({
+  email: Joi.string().email().max(254).lowercase().required(),
+});
+
+// ── Reset Password with OTP ──────────────────────────────────────────────────
+exports.resetPassword = Joi.object({
+  email:       Joi.string().email().max(254).lowercase().required(),
+  otp:         Joi.string().length(6).pattern(/^\d{6}$/).required(),
+  newPassword: Joi.string()
+    .min(8)
+    .max(128)
+    .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+      'string.min': 'Password must be at least 8 characters long',
+    }),
+});
 
 exports.onboarding = Joi.object({
   // Profile completion
