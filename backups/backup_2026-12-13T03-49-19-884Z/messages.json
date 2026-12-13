@@ -1,0 +1,89 @@
+[
+  {
+    "_id": "6a43cfb90feeb91f108c2062",
+    "conversationId": "6a43cf8f0feeb91f108c2061",
+    "authorId": "6a412a32a19cc1986d6d9366",
+    "body": "Hi",
+    "readBy": [
+      "6a412a32a19cc1986d6d9366",
+      "6a412a1ca19cc1986d6d9365"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-06-30T14:16:25.163Z",
+    "updatedAt": "2026-06-30T14:17:26.862Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43cfe30feeb91f108c2064",
+    "conversationId": "6a43cf8f0feeb91f108c2061",
+    "authorId": "6a412a32a19cc1986d6d9366",
+    "body": "How's going",
+    "readBy": [
+      "6a412a32a19cc1986d6d9366",
+      "6a412a1ca19cc1986d6d9365"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-06-30T14:17:07.048Z",
+    "updatedAt": "2026-06-30T14:17:26.862Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43d0030feeb91f108c2066",
+    "conversationId": "6a43cf8f0feeb91f108c2061",
+    "authorId": "6a412a1ca19cc1986d6d9365",
+    "body": "It's fine ,what about you",
+    "readBy": [
+      "6a412a1ca19cc1986d6d9365",
+      "6a412a32a19cc1986d6d9366"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-06-30T14:17:39.098Z",
+    "updatedAt": "2026-10-31T11:09:27.329Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43d2c03bdc953ede6a24ae",
+    "conversationId": "6a43d2af3bdc953ede6a24ad",
+    "authorId": "6a3e2cbe58517fca286e574b",
+    "body": "hiii buddy , can i just talk to you for a minute",
+    "readBy": [
+      "6a3e2cbe58517fca286e574b"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-06-30T14:29:20.707Z",
+    "updatedAt": "2026-06-30T14:29:20.707Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a4d1460792202b98308668f",
+    "conversationId": "6a43d2af3bdc953ede6a24ad",
+    "authorId": "6a3e2cbe58517fca286e574b",
+    "body": "Hiii",
+    "readBy": [
+      "6a3e2cbe58517fca286e574b"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-07-07T14:59:44.933Z",
+    "updatedAt": "2026-07-07T14:59:44.933Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a524439264f9faa0713c1b5",
+    "conversationId": "6a43d2af3bdc953ede6a24ad",
+    "authorId": "6a3e2cbe58517fca286e574b",
+    "body": "Hello",
+    "readBy": [
+      "6a3e2cbe58517fca286e574b"
+    ],
+    "deletedFor": [],
+    "deletedForEveryone": false,
+    "createdAt": "2026-07-11T13:25:14.007Z",
+    "updatedAt": "2026-07-11T13:25:14.007Z",
+    "__v": 0
+  }
+]

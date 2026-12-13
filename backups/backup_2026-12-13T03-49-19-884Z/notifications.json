@@ -1,0 +1,38 @@
+[
+  {
+    "_id": "6a43d2c13bdc953ede6a24af",
+    "userId": "6a412a1ca19cc1986d6d9365",
+    "kind": "message",
+    "fromUserId": "6a3e2cbe58517fca286e574b",
+    "title": "Saila Vishnu messaged you",
+    "body": "hiii buddy , can i just talk to you for a minute",
+    "targetUrl": "/app/messages?chat=6a43d2af3bdc953ede6a24ad",
+    "__v": 0,
+    "createdAt": "2026-06-30T14:29:21.215Z",
+    "updatedAt": "2026-06-30T14:29:21.215Z"
+  },
+  {
+    "_id": "6a4d1461792202b983086690",
+    "userId": "6a412a1ca19cc1986d6d9365",
+    "kind": "message",
+    "fromUserId": "6a3e2cbe58517fca286e574b",
+    "title": "Saila Vishnu messaged you",
+    "body": "Hiii",
+    "targetUrl": "/app/messages?chat=6a43d2af3bdc953ede6a24ad",
+    "__v": 0,
+    "createdAt": "2026-07-07T14:59:45.660Z",
+    "updatedAt": "2026-07-07T14:59:45.660Z"
+  },
+  {
+    "_id": "6a52443a264f9faa0713c1b6",
+    "userId": "6a412a1ca19cc1986d6d9365",
+    "kind": "message",
+    "fromUserId": "6a3e2cbe58517fca286e574b",
+    "title": "Saila Vishnu messaged you",
+    "body": "Hello",
+    "targetUrl": "/app/messages?chat=6a43d2af3bdc953ede6a24ad",
+    "__v": 0,
+    "createdAt": "2026-07-11T13:25:14.771Z",
+    "updatedAt": "2026-07-11T13:25:14.771Z"
+  }
+]

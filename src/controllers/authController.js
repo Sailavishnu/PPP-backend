@@ -2,7 +2,7 @@ const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
 const { sendWelcomeEmail } = require('../services/mailer');
-const { buildEmailVerificationEmail, buildPasswordResetOTPEmail } = require('../services/emailTemplates');
+const { buildEmailVerificationOTPEmail, buildPasswordResetOTPEmail } = require('../services/emailTemplates');
 const { sendMail } = require('../services/email');
 const { OAuth2Client } = require('google-auth-library');
 
@@ -216,26 +216,27 @@ exports.register = async (req, res) => {
       onboardingComplete: false,
     });
 
-    // Generate email verification token
-    const verificationToken = user.createEmailVerificationToken();
+    // Generate OTP
+    const otp = user.createEmailVerificationOTP();
     await user.save({ validateBeforeSave: false });
 
-    // Send verification email
-    const verificationUrl = `${appUrl}/verify-email?token=${verificationToken}`;
+    // Send OTP email
     try {
-      const emailPayload = buildEmailVerificationEmail({
+      const emailPayload = buildEmailVerificationOTPEmail({
         name: user.name,
         email: user.email,
-        verificationUrl,
+        otp,
       });
       await sendMail(emailPayload);
     } catch (emailErr) {
-      console.warn('Verification email failed:', emailErr.message);
+      console.warn('OTP email failed:', emailErr.message);
+      return res.status(500).json({ message: 'Failed to send OTP. Please try again.' });
     }
 
     return res.status(201).json({
-      message: 'Registration successful! Please check your email to verify your account.',
+      message: 'Registration successful! Please check your email for the OTP.',
       email: user.email,
+      userId: user._id,
     });
   } catch (err) {
     console.error('register error:', err);
@@ -268,8 +269,9 @@ exports.login = async (req, res) => {
     // Check email verification
     if (!user.isEmailVerified) {
       return res.status(403).json({ 
-        message: 'Please verify your email before logging in. Check your inbox for the verification link.',
-        emailNotVerified: true 
+        message: 'Please verify your email first.',
+        emailNotVerified: true,
+        email: user.email,
       });
     }
 
@@ -290,42 +292,98 @@ exports.login = async (req, res) => {
   }
 };
 
-// ─── POST /api/auth/verify-email ─────────────────────────────────────────────
-exports.verifyEmail = async (req, res) => {
+// ─── POST /api/auth/verify-otp ──────────────────────────────────────────────
+exports.verifyOTP = async (req, res) => {
   try {
-    const { token } = req.body;
+    const { email, otp } = req.body;
 
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+    const hashedOTP = crypto.createHash('sha256').update(otp).digest('hex');
 
     const user = await User.findOne({
-      emailVerificationToken: hashedToken,
+      email,
+      emailVerificationOTP: hashedOTP,
       emailVerificationExpires: { $gt: Date.now() },
     });
 
     if (!user) {
       return res.status(400).json({ 
-        message: 'Invalid or expired verification token.',
+        message: 'Invalid or expired OTP.',
       });
     }
 
     user.isEmailVerified = true;
-    user.emailVerificationToken = undefined;
+    user.emailVerificationOTP = undefined;
     user.emailVerificationExpires = undefined;
     await user.save({ validateBeforeSave: false });
+
+    // Auto-login after verification
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
 
     await sendWelcomeEmail(user).catch(err =>
       console.warn('welcome email failed:', err.message)
     );
 
-    const authToken = generateToken(user._id);
-    setAuthCookie(res, authToken);
-
     return res.json({ 
-      message: 'Email verified successfully! You can now log in.',
+      message: 'Email verified successfully!',
       user: user.toPublic(),
     });
   } catch (err) {
-    console.error('verifyEmail error:', err);
+    console.error('verifyOTP error:', err);
+    return res.status(500).json({ message: 'Server error.', error: err.message });
+  }
+};
+
+// ─── POST /api/auth/resend-otp ──────────────────────────────────────────────
+exports.resendOTP = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    const user = await User.findOne({ email }).select('+lastOTPSentAt');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ message: 'Email already verified.' });
+    }
+
+    // Check 5-minute cooldown
+    if (user.lastOTPSentAt) {
+      const timeSinceLastOTP = Date.now() - user.lastOTPSentAt;
+      const cooldown = 5 * 60 * 1000; // 5 minutes
+      
+      if (timeSinceLastOTP < cooldown) {
+        const waitTime = Math.ceil((cooldown - timeSinceLastOTP) / 1000);
+        return res.status(429).json({ 
+          message: `Please wait ${Math.ceil(waitTime / 60)} minutes before requesting another OTP.`,
+          waitTime,
+        });
+      }
+    }
+
+    // Generate new OTP
+    const otp = user.createEmailVerificationOTP();
+    await user.save({ validateBeforeSave: false });
+
+    // Send OTP email
+    try {
+      const emailPayload = buildEmailVerificationOTPEmail({
+        name: user.name,
+        email: user.email,
+        otp,
+      });
+      await sendMail(emailPayload);
+    } catch (emailErr) {
+      console.error('OTP email failed:', emailErr);
+      return res.status(500).json({ message: 'Failed to send OTP. Please try again.' });
+    }
+
+    return res.json({ 
+      message: 'New OTP sent to your email.',
+    });
+  } catch (err) {
+    console.error('resendOTP error:', err);
     return res.status(500).json({ message: 'Server error.', error: err.message });
   }
 };

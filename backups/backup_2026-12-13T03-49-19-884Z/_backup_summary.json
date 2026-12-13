@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-13T03-49-19-884Z",
+  "database": "PPP",
+  "collections": {
+    "users": 55,
+    "testresults": 7,
+    "reviews": 1,
+    "conversations": 2,
+    "messages": 6,
+    "notifications": 3,
+    "supporttickets": 0,
+    "interviewexperiences": 0,
+    "quicktips": 0,
+    "adminsettings": 0,
+    "adminhistories": 13,
+    "adminnotifications": 0
+  },
+  "total": 87
+}

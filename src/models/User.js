@@ -13,8 +13,9 @@ const userSchema = new mongoose.Schema({
   
   // Email/Password auth fields
   password:        { type: String, select: false },
-  emailVerificationToken:   { type: String, select: false },
+  emailVerificationOTP:     { type: String, select: false },
   emailVerificationExpires: { type: Date, select: false },
+  lastOTPSentAt:            { type: Date, select: false },
   passwordResetOTP:         { type: String, select: false },
   passwordResetExpires:     { type: Date, select: false },
   college:         { type: String, trim: true },
@@ -79,7 +80,7 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-// Generate email verification token (not used with auto-verify, but kept for future)
+// Generate email verification token (deprecated - using OTP now)
 userSchema.methods.createEmailVerificationToken = function () {
   const token = crypto.randomBytes(32).toString('hex');
   this.emailVerificationToken = crypto.createHash('sha256').update(token).digest('hex');
@@ -87,11 +88,20 @@ userSchema.methods.createEmailVerificationToken = function () {
   return token;
 };
 
+// Generate 6-digit OTP for email verification
+userSchema.methods.createEmailVerificationOTP = function () {
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  this.emailVerificationOTP = crypto.createHash('sha256').update(otp).digest('hex');
+  this.emailVerificationExpires = Date.now() + 3 * 60 * 1000; // 3 minutes
+  this.lastOTPSentAt = Date.now();
+  return otp;
+};
+
 // Generate 6-digit OTP for password reset
 userSchema.methods.createPasswordResetOTP = function () {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   this.passwordResetOTP = crypto.createHash('sha256').update(otp).digest('hex');
-  this.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+  this.passwordResetExpires = Date.now() + 3 * 60 * 1000; // 3 minutes
   return otp;
 };
 

@@ -1,0 +1,135 @@
+[
+  {
+    "_id": "6a36da4677833372ac10ac17",
+    "userId": "6a36d47577833372ac10ac14",
+    "module": "ai_interview",
+    "config": {
+      "topicIds": [
+        "ai_hr"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 7,
+    "correctCount": 3,
+    "score": 63,
+    "totalTimeSec": 840,
+    "takenAt": "2026-06-20T18:21:58.114Z",
+    "createdAt": "2026-06-20T18:21:58.114Z",
+    "updatedAt": "2026-06-20T18:21:58.114Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a37dd1359232c3ca323ab77",
+    "userId": "6a36d47577833372ac10ac14",
+    "module": "subject",
+    "config": {
+      "topicIds": [
+        "arrays"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 5,
+    "correctCount": 5,
+    "score": 100,
+    "totalTimeSec": 32,
+    "takenAt": "2026-06-21T12:46:11.471Z",
+    "createdAt": "2026-06-21T12:46:11.473Z",
+    "updatedAt": "2026-06-21T12:46:11.473Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a37dd1559232c3ca323ab78",
+    "userId": "6a36d47577833372ac10ac14",
+    "module": "subject",
+    "config": {
+      "topicIds": [
+        "arrays"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 5,
+    "correctCount": 5,
+    "score": 100,
+    "totalTimeSec": 32,
+    "takenAt": "2026-06-21T12:46:13.094Z",
+    "createdAt": "2026-06-21T12:46:13.094Z",
+    "updatedAt": "2026-06-21T12:46:13.094Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a37ddb659232c3ca323ab79",
+    "userId": "6a36d47577833372ac10ac14",
+    "module": "aptitude",
+    "config": {
+      "topicIds": [
+        "averages"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 5,
+    "correctCount": 5,
+    "score": 100,
+    "totalTimeSec": 114,
+    "takenAt": "2026-06-21T12:48:54.465Z",
+    "createdAt": "2026-06-21T12:48:54.465Z",
+    "updatedAt": "2026-06-21T12:48:54.465Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a37ddb759232c3ca323ab7a",
+    "userId": "6a36d47577833372ac10ac14",
+    "module": "aptitude",
+    "config": {
+      "topicIds": [
+        "averages"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 5,
+    "correctCount": 5,
+    "score": 100,
+    "totalTimeSec": 114,
+    "takenAt": "2026-06-21T12:48:55.091Z",
+    "createdAt": "2026-06-21T12:48:55.091Z",
+    "updatedAt": "2026-06-21T12:48:55.091Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a3ea75548087f9e60ee9846",
+    "userId": "6a3ea66448087f9e60ee9845",
+    "module": "ai_interview",
+    "config": {
+      "topicIds": [
+        "ai_hr"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 7,
+    "correctCount": 2,
+    "score": 42,
+    "totalTimeSec": 840,
+    "takenAt": "2026-06-26T16:22:45.435Z",
+    "createdAt": "2026-06-26T16:22:45.436Z",
+    "updatedAt": "2026-06-26T16:22:45.436Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a3ea75548087f9e60ee9847",
+    "userId": "6a3ea66448087f9e60ee9845",
+    "module": "ai_interview",
+    "config": {
+      "topicIds": [
+        "ai_hr"
+      ],
+      "difficulty": "All"
+    },
+    "totalQuestions": 7,
+    "correctCount": 2,
+    "score": 42,
+    "totalTimeSec": 840,
+    "takenAt": "2026-06-26T16:22:45.895Z",
+    "createdAt": "2026-06-26T16:22:45.895Z",
+    "updatedAt": "2026-06-26T16:22:45.895Z",
+    "__v": 0
+  }
+]

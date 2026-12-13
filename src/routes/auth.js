@@ -10,7 +10,8 @@ router.post('/google', validate(S.googleAuth), ctrl.googleAuth);
 // ── Email/Password Auth ───────────────────────────────────────────────────────
 router.post('/register',        validate(S.register),        ctrl.register);
 router.post('/login',           validate(S.login),           ctrl.login);
-router.post('/verify-email',    validate(S.verifyEmail),     ctrl.verifyEmail);
+router.post('/verify-otp',      validate(S.verifyOTP),       ctrl.verifyOTP);
+router.post('/resend-otp',      validate(S.resendOTP),       ctrl.resendOTP);
 router.post('/forgot-password', validate(S.forgotPassword),  ctrl.forgotPassword);
 router.post('/reset-password',  validate(S.resetPassword),   ctrl.resetPassword);
 

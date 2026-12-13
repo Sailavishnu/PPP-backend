@@ -1,0 +1,139 @@
+[
+  {
+    "_id": "6a37b0fff07354c35fef8063",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-06-21T09:38:07.462Z",
+    "updatedAt": "2026-06-21T09:38:07.462Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43ae754fee9a878b544dd9",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-06-30T11:54:29.232Z",
+    "updatedAt": "2026-06-30T11:54:29.232Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43cd7f0feeb91f108c205d",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-06-30T14:06:55.365Z",
+    "updatedAt": "2026-06-30T14:06:55.365Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43cda30feeb91f108c205e",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "REACTIVATE_USER",
+    "module": "users",
+    "metadata": {
+      "targetUserId": "6a3be800883882b8f8da74e4",
+      "status": "active"
+    },
+    "createdAt": "2026-06-30T14:07:31.126Z",
+    "updatedAt": "2026-06-30T14:07:31.126Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43cda50feeb91f108c205f",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "REACTIVATE_USER",
+    "module": "users",
+    "metadata": {
+      "targetUserId": "6a3aa8ae09e206b9032e573d",
+      "status": "active"
+    },
+    "createdAt": "2026-06-30T14:07:33.764Z",
+    "updatedAt": "2026-06-30T14:07:33.764Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43cda70feeb91f108c2060",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "REACTIVATE_USER",
+    "module": "users",
+    "metadata": {
+      "targetUserId": "6a37adfdf07354c35fef8062",
+      "status": "active"
+    },
+    "createdAt": "2026-06-30T14:07:35.029Z",
+    "updatedAt": "2026-06-30T14:07:35.029Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a452fb9203639d6084f8d6c",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-07-01T15:18:17.104Z",
+    "updatedAt": "2026-07-01T15:18:17.104Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a452fdd203639d6084f8d6d",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "SUSPEND_USER",
+    "module": "users",
+    "metadata": {
+      "targetUserId": "6a4527e750a4ca67822b77f9",
+      "status": "suspended"
+    },
+    "createdAt": "2026-07-01T15:18:53.632Z",
+    "updatedAt": "2026-07-01T15:18:53.632Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a452fdf203639d6084f8d6e",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "REACTIVATE_USER",
+    "module": "users",
+    "metadata": {
+      "targetUserId": "6a4527e750a4ca67822b77f9",
+      "status": "active"
+    },
+    "createdAt": "2026-07-01T15:18:55.740Z",
+    "updatedAt": "2026-07-01T15:18:55.740Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a4a9d27259029d639978a9a",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-07-05T18:06:31.920Z",
+    "updatedAt": "2026-07-05T18:06:31.920Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a51d7cb6f016d45c75b688c",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-07-11T05:42:35.451Z",
+    "updatedAt": "2026-07-11T05:42:35.451Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a62113a06e5f8b4b6a8aa5a",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-07-23T13:03:54.122Z",
+    "updatedAt": "2026-07-23T13:03:54.122Z",
+    "__v": 0
+  },
+  {
+    "_id": "6b142dcd947e87b0b2ae5d3f",
+    "adminEmail": "vishnu@ppp.com",
+    "action": "ADMIN_LOGIN",
+    "module": "authentication",
+    "createdAt": "2026-12-05T15:29:17.816Z",
+    "updatedAt": "2026-12-05T15:29:17.816Z",
+    "__v": 0
+  }
+]

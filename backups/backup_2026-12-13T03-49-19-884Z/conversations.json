@@ -1,0 +1,28 @@
+[
+  {
+    "_id": "6a43cf8f0feeb91f108c2061",
+    "type": "dm",
+    "participants": [
+      "6a412a1ca19cc1986d6d9365",
+      "6a412a32a19cc1986d6d9366"
+    ],
+    "hiddenFor": [],
+    "lastMessageAt": "2026-06-30T14:17:39.098Z",
+    "createdAt": "2026-06-30T14:15:43.763Z",
+    "updatedAt": "2026-06-30T14:17:39.334Z",
+    "__v": 0
+  },
+  {
+    "_id": "6a43d2af3bdc953ede6a24ad",
+    "type": "dm",
+    "participants": [
+      "6a3e2cbe58517fca286e574b",
+      "6a412a1ca19cc1986d6d9365"
+    ],
+    "hiddenFor": [],
+    "lastMessageAt": "2026-07-11T13:25:14.007Z",
+    "createdAt": "2026-06-30T14:29:03.403Z",
+    "updatedAt": "2026-07-11T13:25:14.268Z",
+    "__v": 0
+  }
+]

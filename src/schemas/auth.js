@@ -60,7 +60,18 @@ exports.login = Joi.object({
   password: Joi.string().min(8).max(128).required(),
 });
 
-// ── Verify Email Token ───────────────────────────────────────────────────────
+// ── Verify OTP ───────────────────────────────────────────────────────────────
+exports.verifyOTP = Joi.object({
+  email: Joi.string().email().max(254).lowercase().required(),
+  otp:   Joi.string().length(6).pattern(/^\d{6}$/).required(),
+});
+
+// ── Resend OTP ───────────────────────────────────────────────────────────────
+exports.resendOTP = Joi.object({
+  email: Joi.string().email().max(254).lowercase().required(),
+});
+
+// ── Verify Email Token (deprecated) ──────────────────────────────────────────
 exports.verifyEmail = Joi.object({
   token: Joi.string().length(64).hex().required(),
 });

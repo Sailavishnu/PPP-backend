@@ -266,6 +266,46 @@ function buildEmailVerificationEmail({ name, email, verificationUrl }) {
   return { subject, text, html, to: email };
 }
 
+function buildEmailVerificationOTPEmail({ name, email, otp }) {
+  const firstName = (name || '').split(' ')[0] || 'there';
+  const subject = 'Verify your PPP email address';
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    'Thanks for signing up for PPP!',
+    '',
+    `Your verification OTP is: ${otp}`,
+    '',
+    'This OTP will expire in 3 minutes.',
+    '',
+    'If you did not create this account, you can safely ignore this email.',
+    '',
+    'PPP Team',
+  ].join('\n');
+
+  const html = makeEmailShell({
+    title: 'Email Verification',
+    preheader: 'Verify your email to start your placement journey.',
+    hero: 'Welcome to PPP!',
+    actionLabel: 'Enter OTP in App',
+    actionUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}`,
+    accent: '#7c3aed',
+    bodyHtml: `
+      <p>Hi ${escapeHtml(firstName)},</p>
+      <p>Thanks for signing up for PPP!</p>
+      <div style="margin:24px 0;padding:20px;background:rgba(255,255,255,0.08);border-radius:12px;text-align:center;">
+        <div style="font-size:14px;color:#9aa5d6;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.1em;">Your Verification Code</div>
+        <div style="font-size:36px;font-weight:800;color:#fff;letter-spacing:0.2em;font-family:monospace;">${escapeHtml(otp)}</div>
+      </div>
+      <p><strong>This OTP will expire in 3 minutes.</strong></p>
+      <p>If you did not create this account, you can safely ignore this email.</p>
+    `,
+    footer: 'If you have any questions, reply to this email.',
+  });
+
+  return { subject, text, html, to: email };
+}
+
 function buildPasswordResetOTPEmail({ name, email, otp }) {
   const firstName = (name || '').split(' ')[0] || 'there';
   const subject = 'Your PPP Password Reset OTP';
@@ -310,7 +350,7 @@ module.exports = {
   buildPasswordResetEmail,
   buildSupportReplyEmail,
   buildPlatformNotificationEmail,
-  buildEmailVerificationEmail,
+  buildEmailVerificationOTPEmail,
   buildPasswordResetOTPEmail,
   escapeHtml,
 };
