@@ -2,6 +2,8 @@ const crypto  = require('crypto');
 const jwt     = require('jsonwebtoken');
 const User    = require('../models/User');
 const { sendWelcomeEmail } = require('../services/mailer');
+const { buildEmailVerificationEmail, buildPasswordResetOTPEmail } = require('../services/emailTemplates');
+const { sendMail } = require('../services/email');
 const { OAuth2Client } = require('google-auth-library');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -196,7 +198,6 @@ exports.logout = async (_req, res) => {
 };
 
 // ─── POST /api/auth/register ─────────────────────────────────────────────────
-// TODO: Enable email verification after domain setup (currently auto-verified)
 exports.register = async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -211,12 +212,29 @@ exports.register = async (req, res) => {
       email,
       password,
       isGoogleUser: false,
-      isEmailVerified: true, // Auto-verify until domain is set up
+      isEmailVerified: false,
       onboardingComplete: false,
     });
 
+    // Generate email verification token
+    const verificationToken = user.createEmailVerificationToken();
+    await user.save({ validateBeforeSave: false });
+
+    // Send verification email
+    const verificationUrl = `${appUrl}/verify-email?token=${verificationToken}`;
+    try {
+      const emailPayload = buildEmailVerificationEmail({
+        name: user.name,
+        email: user.email,
+        verificationUrl,
+      });
+      await sendMail(emailPayload);
+    } catch (emailErr) {
+      console.warn('Verification email failed:', emailErr.message);
+    }
+
     return res.status(201).json({
-      message: 'Registration successful! You can now log in.',
+      message: 'Registration successful! Please check your email to verify your account.',
       email: user.email,
     });
   } catch (err) {
@@ -247,6 +265,14 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
+    // Check email verification
+    if (!user.isEmailVerified) {
+      return res.status(403).json({ 
+        message: 'Please verify your email before logging in. Check your inbox for the verification link.',
+        emailNotVerified: true 
+      });
+    }
+
     if (user.accountStatus === 'suspended') {
       return res.status(403).json({ message: 'Your account is suspended.' });
     }
@@ -265,7 +291,6 @@ exports.login = async (req, res) => {
 };
 
 // ─── POST /api/auth/verify-email ─────────────────────────────────────────────
-// TODO: Re-enable when domain is set up
 exports.verifyEmail = async (req, res) => {
   try {
     const { token } = req.body;
@@ -296,7 +321,7 @@ exports.verifyEmail = async (req, res) => {
     setAuthCookie(res, authToken);
 
     return res.json({ 
-      message: 'Email verified successfully!',
+      message: 'Email verified successfully! You can now log in.',
       user: user.toPublic(),
     });
   } catch (err) {
@@ -306,7 +331,6 @@ exports.verifyEmail = async (req, res) => {
 };
 
 // ─── POST /api/auth/forgot-password ──────────────────────────────────────────
-// TODO: Enable email sending after domain setup
 exports.forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -325,13 +349,22 @@ exports.forgotPassword = async (req, res) => {
     const otp = user.createPasswordResetOTP();
     await user.save({ validateBeforeSave: false });
 
-    // TODO: Send OTP email when domain is ready
-    console.log('[FORGOT PASSWORD] OTP generated for', email, '- OTP:', otp);
+    // Send OTP email
+    try {
+      const emailPayload = buildPasswordResetOTPEmail({
+        name: user.name,
+        email: user.email,
+        otp,
+      });
+      await sendMail(emailPayload);
+    } catch (emailErr) {
+      console.error('OTP email failed:', emailErr);
+      return res.status(500).json({ message: 'Failed to send OTP email. Please try again.' });
+    }
 
     return res.json({ 
-      message: 'Password reset OTP generated. (Email sending disabled until domain setup)',
+      message: 'Password reset OTP sent to your email. It will expire in 10 minutes.',
       email: user.email,
-      otp, // Remove this in production
     });
   } catch (err) {
     console.error('forgotPassword error:', err);

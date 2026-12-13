@@ -230,10 +230,87 @@ function buildPlatformNotificationEmail({ title, subject, message, platformName 
   };
 }
 
+function buildEmailVerificationEmail({ name, email, verificationUrl }) {
+  const firstName = (name || '').split(' ')[0] || 'there';
+  const subject = 'Verify your PPP email address';
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    'Thanks for signing up for PPP!',
+    '',
+    `Please verify your email address by clicking the link below: ${verificationUrl}`,
+    '',
+    'This link will expire in 24 hours.',
+    '',
+    'If you did not create this account, you can safely ignore this email.',
+    '',
+    'PPP Team',
+  ].join('\n');
+
+  const html = makeEmailShell({
+    title: 'Email Verification',
+    preheader: 'Verify your email to start your placement journey.',
+    hero: 'Welcome to PPP! Verify your email.',
+    actionLabel: 'Verify Email',
+    actionUrl: verificationUrl,
+    accent: '#7c3aed',
+    bodyHtml: `
+      <p>Hi ${escapeHtml(firstName)},</p>
+      <p>Thanks for signing up for PPP!</p>
+      <p>Please verify your email address by clicking the button below. This link will expire in 24 hours.</p>
+      <p>If you did not create this account, you can safely ignore this email.</p>
+    `,
+    footer: 'If you have any questions, reply to this email.',
+  });
+
+  return { subject, text, html, to: email };
+}
+
+function buildPasswordResetOTPEmail({ name, email, otp }) {
+  const firstName = (name || '').split(' ')[0] || 'there';
+  const subject = 'Your PPP Password Reset OTP';
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    'We received a request to reset your PPP password.',
+    '',
+    `Your OTP code is: ${otp}`,
+    '',
+    'This OTP will expire in 10 minutes.',
+    'If you did not request this, you can safely ignore this email.',
+    '',
+    'PPP Team',
+  ].join('\n');
+
+  const html = makeEmailShell({
+    title: 'Password Reset',
+    preheader: 'Your password reset OTP code.',
+    hero: 'Password Reset Request',
+    actionLabel: 'Go to Reset Page',
+    actionUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password`,
+    accent: '#dc2626',
+    bodyHtml: `
+      <p>Hi ${escapeHtml(firstName)},</p>
+      <p>We received a request to reset your PPP password.</p>
+      <div style="margin:24px 0;padding:20px;background:rgba(255,255,255,0.08);border-radius:12px;text-align:center;">
+        <div style="font-size:14px;color:#9aa5d6;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.1em;">Your OTP Code</div>
+        <div style="font-size:36px;font-weight:800;color:#fff;letter-spacing:0.2em;font-family:monospace;">${escapeHtml(otp)}</div>
+      </div>
+      <p><strong>This OTP will expire in 10 minutes.</strong></p>
+      <p>If you did not request this, you can safely ignore this email.</p>
+    `,
+    footer: 'Never share this OTP with anyone.',
+  });
+
+  return { subject, text, html, to: email };
+}
+
 module.exports = {
   buildWelcomeEmail,
   buildPasswordResetEmail,
   buildSupportReplyEmail,
   buildPlatformNotificationEmail,
+  buildEmailVerificationEmail,
+  buildPasswordResetOTPEmail,
   escapeHtml,
 };

@@ -1,50 +1,54 @@
-const nodemailer = require('nodemailer');
+const axios = require('axios');
 
-let cachedTransporter = null;
+const fromEmail = process.env.SENDER_EMAIL || 'sailavishnu29@gmail.com';
+const fromName = process.env.SENDER_NAME || 'PPP';
+const apiKey = process.env.BREVO_API_KEY;
 
-function buildTransport() {
-  if (cachedTransporter) return cachedTransporter;
+console.log('✅ Brevo email service initialized successfully');
+console.log(`📧 Sending from: ${fromName} <${fromEmail}>`);
 
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !user || !pass) {
-    throw new Error('SMTP is not configured');
+/**
+ * Send email using Brevo REST API
+ * @param {Object} payload - Email payload
+ * @param {string} payload.to - Recipient email
+ * @param {string} payload.subject - Email subject
+ * @param {string} payload.html - HTML content
+ * @returns {Promise<void>}
+ */
+async function sendMail({ to, subject, html }) {
+  try {
+    const response = await axios.post(
+      'https://api.brevo.com/v3/smtp/email',
+      {
+        sender: { name: fromName, email: fromEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      },
+      {
+        headers: {
+          'api-key': apiKey,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+    
+    console.log('✅ Email sent successfully:', { to, subject, messageId: response.data.messageId });
+    return response.data;
+  } catch (err) {
+    console.error('❌ Brevo API error:', err.response?.data || err.message);
+    throw new Error(`Email send failed: ${err.response?.data?.message || err.message}`);
   }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
-}
-
-async function sendMail({ to, subject, text, html, replyTo }) {
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-  const transporter = buildTransport();
-  cachedTransporter = transporter;
-  const info = await transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-    replyTo: replyTo || undefined,
-  });
-  console.log(`📧 Email sent to ${to}: ${info.messageId || 'no message id'}`);
-  return info;
 }
 
 async function verifySMTP() {
   try {
-    const transporter = buildTransport();
-    await transporter.verify();
-    console.log('✅ SMTP Transporter verified successfully');
+    if (!process.env.BREVO_API_KEY) {
+      throw new Error('BREVO_API_KEY not configured');
+    }
+    console.log('✅ Brevo API key configured');
   } catch (err) {
-    console.warn('⚠️ SMTP Transporter verification warning on startup:', err.message);
+    console.warn('⚠️ Brevo API verification warning:', err.message);
   }
 }
 
