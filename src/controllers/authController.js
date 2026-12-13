@@ -249,7 +249,10 @@ exports.login = async (req, res) => {
 
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
-      return res.status(401).json({ message: 'Invalid email or password.' });
+      return res.status(404).json({ 
+        message: 'Email not registered. Please sign up first.',
+        emailNotRegistered: true 
+      });
     }
 
     if (user.isGoogleUser && !user.password) {
