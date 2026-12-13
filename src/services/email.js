@@ -16,6 +16,11 @@ console.log(`📧 Sending from: ${fromName} <${fromEmail}>`);
  * @returns {Promise<void>}
  */
 async function sendMail({ to, subject, html }) {
+  if (!apiKey) {
+    console.error('❌ BREVO_API_KEY is not configured in environment variables');
+    throw new Error('Email service not configured. Please contact support.');
+  }
+
   try {
     const response = await axios.post(
       'https://api.brevo.com/v3/smtp/email',
