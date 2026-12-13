@@ -102,9 +102,7 @@ exports.googleAuth = async (req, res) => {
 
     const token = generateToken(user._id);
     setAuthCookie(res, token);
-    await sendWelcomeEmail(user).catch(err =>
-      console.warn('welcome email failed:', err.message)
-    );
+    // No welcome email for Google OAuth users (email already verified by Google)
     return res.status(201).json({ user: user.toPublic(), needsProfile: true });
   } catch (err) {
     console.error('googleAuth error:', err);
@@ -395,12 +393,16 @@ exports.forgotPassword = async (req, res) => {
 
     const user = await User.findOne({ email });
     if (!user) {
-      return res.json({ message: 'If that email is registered, you will receive a password reset OTP.' });
+      return res.status(404).json({ 
+        message: 'No account found with this email. Please sign up first.',
+        userNotFound: true,
+      });
     }
 
     if (user.isGoogleUser && !user.password) {
       return res.status(400).json({ 
-        message: 'This account uses Google Sign-In and has no password.',
+        message: 'This account uses Google Sign-In and has no password. Please use "Continue with Google" to login.',
+        isGoogleUser: true,
       });
     }
 

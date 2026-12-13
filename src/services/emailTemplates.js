@@ -280,28 +280,28 @@ function buildEmailVerificationOTPEmail({ name, email, otp }) {
     '',
     'If you did not create this account, you can safely ignore this email.',
     '',
+    'If you need any clarification or support, feel free to reply to this email.',
+    '',
+    'Best regards,',
     'PPP Team',
   ].join('\n');
 
-  const html = makeEmailShell({
-    title: 'Email Verification',
-    preheader: 'Verify your email to start your placement journey.',
-    hero: 'Welcome to PPP!',
-    actionLabel: 'Enter OTP in App',
-    actionUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}`,
-    accent: '#7c3aed',
-    bodyHtml: `
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
+      <h2 style="color: #6366F1;">Placement Prep Platform</h2>
       <p>Hi ${escapeHtml(firstName)},</p>
       <p>Thanks for signing up for PPP!</p>
-      <div style="margin:24px 0;padding:20px;background:rgba(255,255,255,0.08);border-radius:12px;text-align:center;">
-        <div style="font-size:14px;color:#9aa5d6;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.1em;">Your Verification Code</div>
-        <div style="font-size:36px;font-weight:800;color:#fff;letter-spacing:0.2em;font-family:monospace;">${escapeHtml(otp)}</div>
+      <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0;">
+        <p style="margin: 0 0 10px; font-size: 14px; color: #666;">Your Verification Code</p>
+        <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 0; font-family: monospace;">${escapeHtml(otp)}</p>
       </div>
       <p><strong>This OTP will expire in 3 minutes.</strong></p>
       <p>If you did not create this account, you can safely ignore this email.</p>
-    `,
-    footer: 'If you have any questions, reply to this email.',
-  });
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+      <p style="font-size: 12px; color: #666;">If you need any clarification or support, feel free to reply to this email.</p>
+      <p style="font-size: 12px; color: #666;">Best regards,<br>PPP Team</p>
+    </div>
+  `;
 
   return { subject, text, html, to: email };
 }
@@ -316,31 +316,34 @@ function buildPasswordResetOTPEmail({ name, email, otp }) {
     '',
     `Your OTP code is: ${otp}`,
     '',
+    'Enter this OTP on the password reset page to continue.',
     'This OTP will expire in 10 minutes.',
+    '',
     'If you did not request this, you can safely ignore this email.',
     '',
+    'If you need any clarification or support, feel free to reply to this email.',
+    '',
+    'Best regards,',
     'PPP Team',
   ].join('\n');
 
-  const html = makeEmailShell({
-    title: 'Password Reset',
-    preheader: 'Your password reset OTP code.',
-    hero: 'Password Reset Request',
-    actionLabel: 'Go to Reset Page',
-    actionUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password`,
-    accent: '#dc2626',
-    bodyHtml: `
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
+      <h2 style="color: #DC2626;">Placement Prep Platform</h2>
       <p>Hi ${escapeHtml(firstName)},</p>
       <p>We received a request to reset your PPP password.</p>
-      <div style="margin:24px 0;padding:20px;background:rgba(255,255,255,0.08);border-radius:12px;text-align:center;">
-        <div style="font-size:14px;color:#9aa5d6;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.1em;">Your OTP Code</div>
-        <div style="font-size:36px;font-weight:800;color:#fff;letter-spacing:0.2em;font-family:monospace;">${escapeHtml(otp)}</div>
+      <div style="background: #FEF2F2; padding: 20px; border-radius: 8px; text-align: center; margin: 20px 0; border: 2px solid #FCA5A5;">
+        <p style="margin: 0 0 10px; font-size: 14px; color: #991B1B;">Your Password Reset Code</p>
+        <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 0; font-family: monospace; color: #DC2626;">${escapeHtml(otp)}</p>
       </div>
+      <p><strong>Enter this OTP on the password reset page to continue.</strong></p>
       <p><strong>This OTP will expire in 10 minutes.</strong></p>
       <p>If you did not request this, you can safely ignore this email.</p>
-    `,
-    footer: 'Never share this OTP with anyone.',
-  });
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
+      <p style="font-size: 12px; color: #666;">If you need any clarification or support, feel free to reply to this email.</p>
+      <p style="font-size: 12px; color: #666;">Best regards,<br>PPP Team</p>
+    </div>
+  `;
 
   return { subject, text, html, to: email };
 }
